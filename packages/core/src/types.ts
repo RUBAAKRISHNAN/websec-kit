@@ -57,12 +57,12 @@ export interface ResolveOptions {
  * and frozen. Differences from WebsecConfig:
  * - `cookies.secure` is a real boolean (no more "auto"),
  * - `cookies.prefix` says whether cookie names get "__Host-",
- * - `isProduction` and `secrets` are added.
+ * - `strict` and `secrets` are added.
  */
 export type ResolvedWebsecConfig = DeepReadonly<
   Omit<WebsecConfig, "cookies"> & {
     cookies: Omit<CookiesConfig, "secure"> & { secure: boolean; prefix: "__Host-" | "" };
-    isProduction: boolean;
+    strict: boolean;
   }
 > & {
   /**

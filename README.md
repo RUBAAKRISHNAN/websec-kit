@@ -24,6 +24,15 @@ not make an application "unhackable".
 | `tests/`                  | Attack-simulation tests                                  |
 | `docs/`                   | Architecture, threat model, notes                        |
 
+## Strict mode and NODE_ENV
+
+websec-kit fails closed. Production ("strict") rules apply unless `NODE_ENV`
+is exactly `development` or `test` (spaces and letter case are ignored). An
+unset or unknown value such as `staging` or `dev` is treated as production:
+cookies must be secure and `SESSION_SECRET`, `CSRF_SECRET` and `JWT_SECRET`
+must be set, each at least 32 characters. For local work, run with
+`NODE_ENV=development`.
+
 ## Development
 
 Requires Node.js 22 or newer. CI runs on Node 22 and 24.

@@ -8,7 +8,7 @@ describe("resolveConfig: basics", () => {
     const { warn } = collectWarnings();
     const config = resolveConfig(undefined, { env: devEnv, warn });
     expect(config.headers.enabled).toBe(true);
-    expect(config.isProduction).toBe(false);
+    expect(config.strict).toBe(false);
   });
 
   it("applies a nested override and keeps other defaults", () => {
@@ -67,7 +67,7 @@ describe("resolveConfig: basics", () => {
     process.env["NODE_ENV"] = "test";
     try {
       const config = resolveConfig({ env: { enabled: false } });
-      expect(config.isProduction).toBe(false);
+      expect(config.strict).toBe(false);
     } finally {
       process.env["NODE_ENV"] = original;
     }
@@ -77,7 +77,7 @@ describe("resolveConfig: basics", () => {
 describe("resolveConfig: production", () => {
   it("resolves secure cookies and the __Host- prefix", () => {
     const config = resolveConfig({}, { env: prodEnv });
-    expect(config.isProduction).toBe(true);
+    expect(config.strict).toBe(true);
     expect(config.cookies.secure).toBe(true);
     expect(config.cookies.prefix).toBe("__Host-");
   });

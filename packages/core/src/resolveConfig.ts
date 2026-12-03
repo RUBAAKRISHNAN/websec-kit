@@ -22,7 +22,8 @@ import { isLocalOrigin } from "./validators";
  *
  * 1. Merge the user's config over the defaults (merge.ts rules).
  * 2. Validate with zod and report EVERY problem at once.
- * 3. Apply environment rules (production is strict, development is relaxed).
+ * 3. Apply environment rules. Strict (production) rules apply unless
+ *    NODE_ENV is exactly "development" or "test"; see detectMode().
  * 4. Attach secrets in a way that can't leak into logs, then deep-freeze.
  */
 export function resolveConfig(
@@ -35,7 +36,8 @@ export function resolveConfig(
     ((message: string) => {
       console.warn(message);
     });
-  const isProduction = detectProduction(env, warn);
+  const mode = detectMode(env);
+  const { strict } = mode;
 
   // 1. Merge (throws on prototype-pollution keys, cycles and over-deep input).
   const merged = deepMerge(defaults, userConfig);
@@ -47,22 +49,23 @@ export function resolveConfig(
   if (!parsed.success) {
     // Also report environment problems now, for every section that IS
     // valid, so the developer sees all problems in one run.
-    throw new WebsecConfigError([
-      ...zodIssuesToConfigIssues(parsed.error.issues),
-      ...bestEffortEnvironmentIssues(merged, env, isProduction),
-    ]);
+    throw new WebsecConfigError(
+      explainMode(mode, [
+        ...zodIssuesToConfigIssues(parsed.error.issues),
+        ...bestEffortEnvironmentIssues(merged, env, strict),
+      ]),
+    );
   }
   const config = parsed.data;
 
   // 3. Environment rules.
   const issues: ConfigIssue[] = [];
-  const secure = resolveSecure(config.cookies, isProduction, issues);
-  if (isProduction) checkProductionOrigins(config.cors, issues);
-  const secrets = config.env.enabled
-    ? collectSecrets(config.env, env, isProduction, issues, warn)
-    : {};
-  if (issues.length > 0) throw new WebsecConfigError(issues);
-  if (isProduction) warnAboutRiskyProductionChoices(config, warn);
+  const secure = resolveSecure(config.cookies, strict, issues);
+  if (strict) checkProductionOrigins(config.cors, issues);
+  const secrets = config.env.enabled ? collectSecrets(config.env, env, strict, issues, warn) : {};
+  if (issues.length > 0) throw new WebsecConfigError(explainMode(mode, issues));
+  if (mode.note !== undefined) warn(`websec-kit: ${mode.note}`);
+  if (strict) warnAboutRiskyProductionChoices(config, warn);
 
   // 4. Build the resolved object.
   const resolved = {
@@ -72,50 +75,72 @@ export function resolveConfig(
       secure,
       prefix: usesHostPrefix(config.cookies, secure) ? ("__Host-" as const) : ("" as const),
     },
-    isProduction,
+    strict,
   };
   return deepFreeze(withHiddenSecrets(resolved, redactedSecrets(secrets)));
 }
 
+interface Mode {
+  /** true = production rules (secure cookies, real secrets required). */
+  strict: boolean;
+  /** Set when strict mode was chosen because NODE_ENV was unset or unknown. */
+  note?: string;
+}
+
 /**
- * Production means NODE_ENV is "production" (trimmed, any letter case), the
- * convention Express and most hosts use. An unset NODE_ENV falls back to the
- * relaxed development rules, so we warn loudly: a server deployed without
- * NODE_ENV would otherwise run with temporary secrets and insecure cookies.
+ * Fail closed: strict (production) rules apply unless NODE_ENV, trimmed and
+ * in any letter case, is exactly "development" or "test". A server deployed
+ * without NODE_ENV, or with a typo like "prod" or "dev", therefore gets the
+ * strict rules instead of temporary secrets and non-secure cookies.
  */
-function detectProduction(env: EnvSource, warn: (message: string) => void): boolean {
-  const nodeEnv = (env["NODE_ENV"] ?? "").trim().toLowerCase();
+function detectMode(env: EnvSource): Mode {
+  const raw = env["NODE_ENV"] ?? "";
+  const nodeEnv = raw.trim().toLowerCase();
+  if (nodeEnv === "development" || nodeEnv === "test") return { strict: false };
+  if (nodeEnv === "production") return { strict: true };
+  const fix =
+    "For local work run with NODE_ENV=development. " +
+    "For deployment set NODE_ENV=production and the required secrets.";
   if (nodeEnv === "") {
-    warn(
-      "websec-kit: NODE_ENV is not set, so development rules apply (non-secure cookies, " +
-        "temporary secrets). Set NODE_ENV=production on every deployed server.",
-    );
+    return {
+      strict: true,
+      note: `NODE_ENV is not set, so websec-kit is using production rules. ${fix}`,
+    };
   }
-  return nodeEnv === "production";
+  return {
+    strict: true,
+    note: `NODE_ENV is ${JSON.stringify(raw)}, which is not "development" or "test", so websec-kit is using production rules. ${fix}`,
+  };
+}
+
+/** Puts the NODE_ENV explanation first when strict mode was chosen implicitly. */
+function explainMode(mode: Mode, issues: ConfigIssue[]): ConfigIssue[] {
+  if (mode.note === undefined || issues.length === 0) return issues;
+  return [{ path: "NODE_ENV", message: mode.note }, ...issues];
 }
 
 /** Runs the environment rules on each config section that validates on its own. */
 function bestEffortEnvironmentIssues(
   merged: Record<string, unknown>,
   env: EnvSource,
-  isProduction: boolean,
+  strict: boolean,
 ): ConfigIssue[] {
   const issues: ConfigIssue[] = [];
   const { shape } = websecConfigSchema;
   const cookies = shape.cookies.safeParse(merged["cookies"]);
-  if (cookies.success) resolveSecure(cookies.data, isProduction, issues);
+  if (cookies.success) resolveSecure(cookies.data, strict, issues);
   const cors = shape.cors.safeParse(merged["cors"]);
-  if (isProduction && cors.success) checkProductionOrigins(cors.data, issues);
+  if (strict && cors.success) checkProductionOrigins(cors.data, issues);
   const envConfig = shape.env.safeParse(merged["env"]);
   if (envConfig.success && envConfig.data.enabled) {
     // No warnings here: we are about to throw anyway.
-    collectSecrets(envConfig.data, env, isProduction, issues, () => undefined);
+    collectSecrets(envConfig.data, env, strict, issues, () => undefined);
   }
   return issues;
 }
 
 /**
- * Choices that are allowed in production but weaken protection. They are
+ * Choices that are allowed in strict (production) mode but weaken protection. They are
  * warnings, not errors, because each has legitimate uses.
  */
 function warnAboutRiskyProductionChoices(config: WebsecConfig, warn: (m: string) => void): void {
@@ -127,7 +152,9 @@ function warnAboutRiskyProductionChoices(config: WebsecConfig, warn: (m: string)
     );
   }
   if (!config.env.enabled) {
-    warn("websec-kit: env checks are disabled in production; secrets are not being verified.");
+    warn(
+      "websec-kit: env checks are disabled in strict (production) mode; secrets are not being verified.",
+    );
   }
   if (config.cookies.hostPrefix && !usesHostPrefix(config.cookies, true)) {
     warn(
@@ -153,19 +180,15 @@ function withHiddenSecrets<T extends object>(
 
 // ---- Cookies ------------------------------------------------------------
 
-/** Turns `secure: "auto"` into a boolean and enforces HTTPS cookies in production. */
-function resolveSecure(
-  cookies: CookiesConfig,
-  isProduction: boolean,
-  issues: ConfigIssue[],
-): boolean {
+/** Turns `secure: "auto"` into a boolean and enforces HTTPS cookies in strict (production) mode. */
+function resolveSecure(cookies: CookiesConfig, strict: boolean, issues: ConfigIssue[]): boolean {
   const { secure, sameSite } = cookies;
-  if (isProduction) {
+  if (strict) {
     if (secure === false) {
       issues.push({
         path: "cookies.secure",
         message:
-          "must not be false in production: cookies would be sent over plain HTTP. " +
+          "must not be false in strict (production) mode: cookies would be sent over plain HTTP. " +
           'Remove the option or set it to "auto" or true.',
       });
     }
@@ -202,7 +225,7 @@ function checkProductionOrigins(cors: CorsConfig, issues: ConfigIssue[]): void {
     if (origin.startsWith("http://") && !isLocalOrigin(origin)) {
       issues.push({
         path: `cors.origins[${String(index)}]`,
-        message: `"${origin}" uses http:// in production. Use "${origin.replace("http://", "https://")}".`,
+        message: `"${origin}" uses http:// in strict (production) mode. Use "${origin.replace("http://", "https://")}".`,
       });
     }
   });
@@ -220,7 +243,7 @@ function checkProductionOrigins(cors: CorsConfig, issues: ConfigIssue[]): void {
 function collectSecrets(
   envConfig: EnvConfig,
   env: EnvSource,
-  isProduction: boolean,
+  strict: boolean,
   issues: ConfigIssue[],
   warn: (message: string) => void,
 ): Record<string, string> {
@@ -242,7 +265,7 @@ function collectSecrets(
       continue;
     }
 
-    if (isProduction) {
+    if (strict) {
       issues.push({
         path: `env.${name}`,
         message: `${name} ${String(problem)}. Set it to a random value of at least ${String(minSecretLength)} characters.`,
