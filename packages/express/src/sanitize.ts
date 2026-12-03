@@ -1,6 +1,6 @@
-import type { Request, RequestHandler } from "express";
+import type { NextFunction, Request, RequestHandler, Response } from "express";
 import hpp from "hpp";
-import DOMPurify from "isomorphic-dompurify";
+import { purifier } from "./purify";
 import { logBlocked, sendError, type WebsecContext } from "./context";
 
 /*
@@ -42,30 +42,69 @@ export function isDangerousKey(key: string): boolean {
   return key.startsWith("$") || key.includes(".") || /\[\s*\$/.test(key);
 }
 
-/** Walks objects and arrays without recursion (deep JSON can't overflow the stack). */
+/** Deeper than this, a body is rejected rather than inspected. Real JSON payloads are far shallower. */
+export const MAX_DEPTH = 256;
+
+/** Thrown by walk() when a body is too deeply nested to inspect. Answered with 400 BODY_REJECTED. */
+export class WalkLimitError extends Error {
+  override name = "WalkLimitError";
+}
+
+/**
+ * Walks objects and arrays without recursion (deep JSON can't overflow the
+ * stack). Bodies from custom parsers or earlier middleware can contain
+ * cycles or shared objects, which JSON never does: each object is visited
+ * at most once, so a cycle can't loop forever and a shared object isn't
+ * sanitized twice. Nesting deeper than MAX_DEPTH throws WalkLimitError, so
+ * the caller can refuse a body it couldn't fully check instead of letting
+ * it through.
+ */
 export function walk(
   root: unknown,
   visit: (container: Record<string, unknown>, key: string) => boolean,
 ): boolean {
-  const stack: unknown[] = [root];
+  const seen = new WeakSet();
+  const stack: { value: unknown; depth: number }[] = [{ value: root, depth: 0 }];
   while (stack.length > 0) {
-    const value = stack.pop();
-    if (typeof value !== "object" || value === null) continue;
+    const { value, depth } = stack.pop() as { value: unknown; depth: number };
+    if (typeof value !== "object" || value === null || seen.has(value)) continue;
+    if (depth > MAX_DEPTH) throw new WalkLimitError("Body is nested too deeply to inspect.");
+    seen.add(value);
     const container = value as Record<string, unknown>;
     for (const key of Object.keys(container)) {
       if (visit(container, key)) return true;
-      stack.push(container[key]);
+      stack.push({ value: container[key], depth: depth + 1 });
     }
   }
   return false;
 }
 
+/** Answers a WalkLimitError with 400 BODY_REJECTED; anything else goes to the error handler. */
+export function rejectUnwalkable(
+  ctx: WebsecContext,
+  req: Request,
+  res: Response,
+  next: NextFunction,
+  error: unknown,
+): void {
+  if (!(error instanceof WalkLimitError)) {
+    next(error);
+    return;
+  }
+  logBlocked(ctx, req, "BODY_REJECTED", { reason: "depth" });
+  sendError(req, res, 400, "BODY_REJECTED", "Request body is nested too deeply.");
+}
+
 export function createNoSqlKeyBlocker(ctx: WebsecContext): RequestHandler {
   return function noSqlKeyBlocker(req, res, next) {
     pinQuery(req);
-    const found = [req.body, req.query].some((root) =>
-      walk(root, (_c, key) => isDangerousKey(key)),
-    );
+    let found: boolean;
+    try {
+      found = [req.body, req.query].some((root) => walk(root, (_c, key) => isDangerousKey(key)));
+    } catch (error) {
+      rejectUnwalkable(ctx, req, res, next, error);
+      return;
+    }
     if (found) {
       logBlocked(ctx, req, "NOSQL_KEY_BLOCKED");
       sendError(req, res, 400, "NOSQL_KEY_BLOCKED", "Request contains a forbidden key.");
@@ -93,7 +132,7 @@ const MARKUP = /<[a-z!/?]/i;
  * - a whole value that is a javascript:, vbscript: or data:text/html URL
  *   becomes "" (browsers ignore spaces and control characters inside the
  *   scheme, so those are removed before checking);
- * - a value containing markup is passed through DOMPurify, which removes
+ * - a value containing markup is passed through our private DOMPurify instance (purify.ts), which removes
  *   scripts, event handlers and dangerous URLs but keeps harmless tags.
  * Plain text is left alone (DOMPurify would turn "&" into "&amp;").
  */
@@ -101,7 +140,7 @@ export function sanitizeString(value: string): string {
   // eslint-disable-next-line no-control-regex -- control characters are exactly what we strip here
   const compact = value.replace(/[\u0000- ]/g, "").toLowerCase();
   if (DANGEROUS_SCHEME.test(compact)) return "";
-  return MARKUP.test(value) ? DOMPurify.sanitize(value) : value;
+  return MARKUP.test(value) ? purifier().sanitize(value) : value;
 }
 
 export function sanitizeTree(root: unknown): void {
@@ -113,13 +152,18 @@ export function sanitizeTree(root: unknown): void {
   });
 }
 
-export function createHtmlSanitizer(): RequestHandler {
-  return function htmlSanitizer(req, _res, next) {
+export function createHtmlSanitizer(ctx: WebsecContext): RequestHandler {
+  return function htmlSanitizer(req, res, next) {
     // Without this, Express 5 would hand routes a fresh, unsanitized query.
     pinQuery(req);
-    if (typeof req.body === "string") req.body = sanitizeString(req.body);
-    else sanitizeTree(req.body);
-    sanitizeTree(req.query);
+    try {
+      if (typeof req.body === "string") req.body = sanitizeString(req.body);
+      else sanitizeTree(req.body);
+      sanitizeTree(req.query);
+    } catch (error) {
+      rejectUnwalkable(ctx, req, res, next, error);
+      return;
+    }
     next();
   };
 }

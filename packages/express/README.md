@@ -7,7 +7,7 @@ protection, request ids and safe logging, in a fixed and tested order.
 
 It is built only from well-known packages: `helmet`, `cors`,
 `express-rate-limit`, `csrf-csrf`, `cookie-parser`, `hpp`,
-`isomorphic-dompurify`, `argon2`, `jose` and `pino`. It defends against the
+`dompurify` (with `jsdom`), `argon2`, `jose` and `pino`. It defends against the
 most common web attacks by default. It does **not** make an application
 "unhackable": your own authorization checks, output encoding and
 dependency updates still matter.
@@ -131,7 +131,7 @@ app.post("/notes", express.text(), security.guardBody(), (req, res) => {
 });
 
 app.post("/avatar", upload.single("avatar"), security.guardBody(), (req, res) => {
-  // req.file.originalname has no "/", "\", ".." or control characters
+  // req.file.originalname passed the file-name checks below
 });
 ```
 
@@ -140,10 +140,27 @@ What it does:
 - strings and nested objects/arrays get the same NoSQL-key check and HTML
   cleaning as the global stack (password, secret and token fields are left
   exactly as sent);
-- multer file **names** with path tricks (`../`, `\`, NUL, control
-  characters) get `400 BODY_REJECTED`; file contents are never read;
-- a `Buffer` body (`express.raw()`) is binary data and is passed on
-  untouched (logged once at `info`).
+- uploaded file **names** get `400 BODY_REJECTED` when, after Unicode NFKC
+  normalization, they contain `/`, `\` or look-alike slashes, `..`, `:`,
+  control characters (C0 and C1, including NUL) or bidi controls (which can
+  disguise `.exe` as `.pdf`), end in a dot or space, are empty, or are a
+  Windows device name (`CON`, `NUL`, `COM1.txt`...). It reads the name
+  fields of multer (`req.file`, `req.files`), express-fileupload and
+  formidable (`name`, `originalFilename`). File contents are never read.
+  This is a safety net: still never build a storage path from a
+  client-supplied name;
+- a binary body (`express.raw()`: `Buffer`, typed arrays, `ArrayBuffer`) is
+  passed on untouched (logged once at `info`);
+- a body nested more than 256 levels deep gets `400 BODY_REJECTED` instead
+  of being let through unchecked (the global stack does the same). Objects
+  that appear twice, or contain themselves (possible with custom parsers),
+  are checked once.
+
+**Parse first, then guard.** If a route reads `express.text()` and calls
+`JSON.parse` itself inside the handler, guardBody only saw a string, so the
+NoSQL-key check never ran on the parsed object. Use a JSON parser for that
+content type (`express.json({ type: "application/vnd.app+json" })`) before
+`guardBody()` instead.
 
 Options can only turn checks off for that route, never on:
 `security.guardBody({ html: false, noSqlKeys: false, files: false })`.
@@ -183,6 +200,10 @@ If the store fails (Redis down), `onStoreError` decides:
 | `rateLimit.global`     | `"allow"` | Requests pass without limiting, so the site stays up.               |
 | `rateLimit.authRoutes` | `"block"` | Logins get `503 RATE_LIMIT_UNAVAILABLE`, so guessing stays blocked. |
 
+A store "fails" when a call throws or rejects, and also when `increment()`
+answers something that isn't a count (NaN, `null`, a string, a negative
+number), because such an answer would otherwise switch the limit off
+silently. A rejected `init()` is logged rather than crashing the process.
 Failures are logged at most once a minute per limiter. In strict mode
 without a store, websec notes once at startup that limits are per-process.
 

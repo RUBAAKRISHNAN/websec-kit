@@ -66,6 +66,7 @@ class PrefixedStore implements Store {
   constructor(
     private readonly inner: RateLimitStoreLike,
     prefix: string,
+    private readonly onError: () => void,
   ) {
     this.prefix = prefix;
     this.localKeys = inner.localKeys ?? false;
@@ -73,15 +74,26 @@ class PrefixedStore implements Store {
 
   init(options: Parameters<NonNullable<Store["init"]>>[0]): void {
     // init's options type is the limiter's options; the user store's own type for it is opaque to us.
-    void this.call(() => this.inner.init?.(options as never));
+    // express-rate-limit doesn't wait for init(), so a failure here would be
+    // an unhandled rejection (which crashes Node by default). Log it instead;
+    // the store's next increment() will fail too and onStoreError applies.
+    this.call(() => this.inner.init?.(options as never)).catch(this.onError);
   }
 
   async increment(key: string): Promise<{ totalHits: number; resetTime: Date | undefined }> {
     const result = (await this.call(() => this.inner.increment(this.prefix + key))) as {
-      totalHits: number;
-      resetTime?: Date;
-    };
-    return { totalHits: result.totalHits, resetTime: result.resetTime };
+      totalHits?: unknown;
+      resetTime?: unknown;
+    } | null;
+    // A broken store answering NaN, null or a string would make every
+    // "hits > limit" comparison false, silently turning the limiter off.
+    // Treat that as a store failure so onStoreError decides.
+    const totalHits = result?.totalHits;
+    if (typeof totalHits !== "number" || !Number.isFinite(totalHits) || totalHits < 0) {
+      throw new RateLimitStoreError("rate-limit store returned an invalid count");
+    }
+    const resetTime = result?.resetTime instanceof Date ? result.resetTime : undefined;
+    return { totalHits, resetTime };
   }
 
   async decrement(key: string): Promise<void> {
@@ -135,7 +147,9 @@ export function createLimiter(
     skipSuccessfulRequests: settings.skipSuccessfulRequests ?? false,
     standardHeaders: rl.standardHeaders,
     legacyHeaders: rl.legacyHeaders,
-    ...(userStore === undefined ? {} : { store: new PrefixedStore(userStore, `websec:${name}:`) }),
+    ...(userStore === undefined
+      ? {}
+      : { store: new PrefixedStore(userStore, `websec:${name}:`, logStoreError) }),
     passOnStoreError: settings.onStoreError === "allow",
     // express-rate-limit reports store errors through this logger. Ours is
     // throttled and never includes the store's error message.

@@ -97,7 +97,7 @@ describe.each(expressVersions)("guardBody (%s)", (_name, createApp) => {
       expect(res.body).toEqual({ hex: bytes.toString("hex") });
     }
     expect(
-      entries.filter((e) => String(e.msg).includes("guardBody skipped a Buffer body")),
+      entries.filter((e) => String(e.msg).includes("guardBody skipped a binary body")),
     ).toHaveLength(1);
   });
 

@@ -1,6 +1,6 @@
 import type { Request, RequestHandler } from "express";
 import { logBlocked, sendError, type WebsecContext } from "./context";
-import { isDangerousKey, sanitizeString, sanitizeTree, walk } from "./sanitize";
+import { isDangerousKey, rejectUnwalkable, sanitizeString, sanitizeTree, walk } from "./sanitize";
 
 /** Per-route switches. They can only turn checks OFF; config that is off stays off. */
 export interface GuardBodyOptions {
@@ -14,28 +14,79 @@ export interface GuardBodyOptions {
 
 interface FileMeta {
   fieldname?: unknown;
+  /** multer */
   originalname?: unknown;
+  /** express-fileupload, formidable v1 */
+  name?: unknown;
+  /** formidable v2+ */
+  originalFilename?: unknown;
 }
 
 /**
- * A file name that tries to leave its folder or hide its real extension:
- * "/" or "\" (directories), "..", NUL and other control characters.
+ * Characters a client-supplied file name must not contain, checked AFTER
+ * NFKC normalization (which turns fullwidth "／" into "/" and similar):
+ * - "/" "\" and look-alike slashes (U+2215, U+2044, U+29F8, U+FF0F, U+FF3C):
+ *   directory separators, or look like one when the name is shown;
+ * - ":" (Windows drive letters and NTFS alternate data streams);
+ * - C0 and C1 control characters, including NUL (truncates names in C APIs);
+ * - bidi controls (U+200E/F, U+202A-E, U+2066-9), which can make
+ *   "invoice‮fdp.exe" display as "invoiceexe.pdf".
  */
-// eslint-disable-next-line no-control-regex -- control characters are exactly what we reject
-const UNSAFE_FILE_NAME = /[/\\\u0000-\u001f\u007f]|\.\./;
+const UNSAFE_FILE_CHARS =
+  // eslint-disable-next-line no-control-regex -- control characters are exactly what we reject
+  /[/\\:\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩∕⁄⧸／＼]/;
+/** Names Windows reserves for devices, with or without an extension ("con.txt"). */
+const WINDOWS_RESERVED = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i;
 
-/** multer puts one file on req.file and many on req.files (an array, or an object of arrays). */
+/**
+ * True when a client-supplied file name could escape its folder, address a
+ * device or alternate stream, or disguise its real extension. This checks
+ * the NAME only, as a safety net: never build a storage path from it; let
+ * the upload library generate the stored file name.
+ */
+export function isUnsafeFileName(raw: string): boolean {
+  const name = raw.normalize("NFKC");
+  return (
+    name === "" ||
+    UNSAFE_FILE_CHARS.test(name) ||
+    name.includes("..") ||
+    /[. ]$/.test(name) ||
+    WINDOWS_RESERVED.test(name)
+  );
+}
+
+const isMeta = (value: unknown): value is FileMeta => typeof value === "object" && value !== null;
+
+/**
+ * Upload libraries put files in different places:
+ * - multer: req.file (one), req.files (an array, or an object of arrays);
+ * - express-fileupload / formidable: req.files is an object whose values
+ *   are a file or an array of files.
+ */
 function fileMetadata(req: Request): FileMeta[] {
   const r = req as Request & { file?: unknown; files?: unknown };
   const found: unknown[] = [];
   if (r.file !== undefined) found.push(r.file);
   if (Array.isArray(r.files)) found.push(...(r.files as unknown[]));
-  else if (typeof r.files === "object" && r.files !== null) {
-    for (const list of Object.values(r.files)) {
-      if (Array.isArray(list)) found.push(...(list as unknown[]));
+  else if (isMeta(r.files)) {
+    for (const entry of Object.values(r.files)) {
+      if (Array.isArray(entry)) found.push(...(entry as unknown[]));
+      else found.push(entry);
     }
   }
-  return found.filter((f): f is FileMeta => typeof f === "object" && f !== null);
+  return found.filter(isMeta);
+}
+
+/** Every client-supplied name a file object carries, whichever library made it. */
+function clientNames(meta: FileMeta): string[] {
+  return [meta.originalname, meta.name, meta.originalFilename].filter(
+    (n): n is string => typeof n === "string",
+  );
+}
+
+/** Raw binary bodies: Buffer, any typed array or DataView, ArrayBuffer. */
+function isBinary(body: unknown): boolean {
+  return Buffer.isBuffer(body) || ArrayBuffer.isView(body) || body instanceof ArrayBuffer;
 }
 
 /**
@@ -45,9 +96,10 @@ function fileMetadata(req: Request): FileMeta[] {
  *
  *   app.post("/notes", express.text(), security.guardBody(), handler)
  *
- * It runs the same NoSQL-key and HTML checks on req.body, and checks
- * multer file NAMES (never file contents). Buffers (express.raw()) are
- * binary data we can't interpret, so they are passed on untouched.
+ * It runs the same NoSQL-key and HTML checks on req.body, and checks the
+ * NAMES of uploaded files (multer, express-fileupload and formidable
+ * shapes; never file contents). Binary bodies (express.raw(): Buffer, typed
+ * arrays, ArrayBuffer) can't be interpreted, so they are passed on untouched.
  */
 export function createGuardBody(
   ctx: WebsecContext,
@@ -67,7 +119,7 @@ export function createGuardBody(
           sendError(req, res, 400, "NOSQL_KEY_BLOCKED", "Request contains a forbidden key.");
           return;
         }
-        if (typeof meta.originalname === "string" && UNSAFE_FILE_NAME.test(meta.originalname)) {
+        if (clientNames(meta).some(isUnsafeFileName)) {
           logBlocked(ctx, req, "BODY_REJECTED", { field: "file" });
           sendError(req, res, 400, "BODY_REJECTED", "Uploaded file name is not allowed.");
           return;
@@ -76,16 +128,16 @@ export function createGuardBody(
     }
 
     const body: unknown = req.body;
-    if (Buffer.isBuffer(body)) {
+    if (isBinary(body)) {
       // Binary: never touched. Logged once at info (so logs don't flood), then at debug.
       if (!loggedBufferSkip) {
         loggedBufferSkip = true;
         ctx.logger.info(
           { path: req.path },
-          "websec-kit: guardBody skipped a Buffer body (binary data is not checked)",
+          "websec-kit: guardBody skipped a binary body (binary data is not checked)",
         );
       } else {
-        ctx.logger.debug({ path: req.path }, "websec-kit: guardBody skipped a Buffer body");
+        ctx.logger.debug({ path: req.path }, "websec-kit: guardBody skipped a binary body");
       }
       next();
       return;
@@ -96,12 +148,17 @@ export function createGuardBody(
       return;
     }
     if (typeof body === "object" && body !== null) {
-      if (noSqlOn && walk(body, (_c, key) => isDangerousKey(key))) {
-        logBlocked(ctx, req, "NOSQL_KEY_BLOCKED");
-        sendError(req, res, 400, "NOSQL_KEY_BLOCKED", "Request contains a forbidden key.");
+      try {
+        if (noSqlOn && walk(body, (_c, key) => isDangerousKey(key))) {
+          logBlocked(ctx, req, "NOSQL_KEY_BLOCKED");
+          sendError(req, res, 400, "NOSQL_KEY_BLOCKED", "Request contains a forbidden key.");
+          return;
+        }
+        if (htmlOn) sanitizeTree(body);
+      } catch (error) {
+        rejectUnwalkable(ctx, req, res, next, error);
         return;
       }
-      if (htmlOn) sanitizeTree(body);
     }
     next();
   };

@@ -92,7 +92,7 @@ export function createInstance(
   if (sanitize.enabled) {
     if (sanitize.hpp.enabled) steps.push(createParameterPollution(ctx)); // 7
     if (sanitize.noSqlKeys.enabled) steps.push(createNoSqlKeyBlocker(ctx));
-    if (sanitize.html.enabled) steps.push(createHtmlSanitizer());
+    if (sanitize.html.enabled) steps.push(createHtmlSanitizer(ctx));
   }
   if (csrf !== undefined) steps.push(csrf.middleware); // 8
   // 9 = your routes. 10 = notFound() + errorHandler(), mounted by you or by protect().
