@@ -6,6 +6,8 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
+    // DOM types for packages/frontend (browser code); Node packages don't use them.
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "paths": {
       "@websec-kit/core": ["./packages/core/src/index.ts"],
       "websec-kit": ["./packages/express/src/index.ts"],

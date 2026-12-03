@@ -23,6 +23,7 @@ export default defineConfig({
         // Phase 1 target: the config layer must be thoroughly tested.
         "packages/core/src/**": { lines: 90, functions: 90, branches: 90, statements: 90 },
         "packages/express/src/**": { lines: 90, functions: 90, branches: 90, statements: 90 },
+        "packages/frontend/src/**": { lines: 90, functions: 90, branches: 90, statements: 90 },
       },
     },
   },
