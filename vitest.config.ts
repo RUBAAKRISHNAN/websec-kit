@@ -6,5 +6,14 @@ export default defineConfig({
   test: {
     include: ["packages/*/test/**/*.test.ts", "tests/**/*.test.ts"],
     environment: "node",
+    coverage: {
+      provider: "v8",
+      include: ["packages/*/src/**/*.ts"],
+      reporter: ["text", "html"],
+      thresholds: {
+        // Phase 1 target: the config layer must be thoroughly tested.
+        "packages/core/src/**": { lines: 90, functions: 90, branches: 90, statements: 90 },
+      },
+    },
   },
 });

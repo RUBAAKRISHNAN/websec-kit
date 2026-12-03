@@ -29,5 +29,8 @@
   },
   "scripts": {
     "build": "tsup"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
   }
 }
