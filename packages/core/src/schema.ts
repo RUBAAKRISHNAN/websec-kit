@@ -1,3 +1,4 @@
+import type { IncomingMessage } from "node:http";
 import * as z from "zod";
 import {
   checkOrigin,
@@ -249,6 +250,14 @@ const csrfSchema = z.strictObject({
       }),
   ),
   size: z.number().int().min(16).max(128),
+  // Optional: return the app's real session id so CSRF tokens are bound to
+  // the logged-in session. Without it, websec-kit uses an anonymous,
+  // signed per-browser id cookie (see the express package docs).
+  getSessionIdentifier: z
+    .custom<(req: IncomingMessage) => string>((value) => typeof value === "function", {
+      error: "must be a function (req) => string",
+    })
+    .optional(),
 });
 
 // ---- sanitize -----------------------------------------------------------
@@ -277,7 +286,27 @@ const loggingSchema = z.strictObject({
   requestIdHeader: token("header name"),
   trustRequestIdHeader: z.boolean(),
   logBlocked: z.boolean(),
+  // Optional: an existing pino logger to reuse instead of creating one.
+  logger: z
+    .custom<LoggerLike>(isLoggerLike, {
+      error: "must be a pino logger (an object with info, warn, error and child methods)",
+    })
+    .optional(),
 });
+
+/** The parts of a pino logger websec-kit relies on. */
+export interface LoggerLike {
+  info: (...args: never[]) => unknown;
+  warn: (...args: never[]) => unknown;
+  error: (...args: never[]) => unknown;
+  child: (...args: never[]) => unknown;
+}
+
+function isLoggerLike(value: unknown): value is LoggerLike {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  return ["info", "warn", "error", "child"].every((name) => typeof candidate[name] === "function");
+}
 
 // ---- trustProxy (Express "trust proxy") ---------------------------------
 
@@ -312,6 +341,48 @@ const envSchema = z.strictObject({
   minSecretLength: positiveInt,
 });
 
+// ---- access (requireOwner) ---------------------------------------------
+
+const accessSchema = z.strictObject({
+  enabled,
+  // What a request for a resource that does not exist gets. 404 is honest;
+  // 403 hides whether an id exists at all (stops id enumeration).
+  missingResourceStatus: z.union([z.literal(404), z.literal(403)]),
+});
+
+// ---- passwords (argon2id) -----------------------------------------------
+
+const passwordsSchema = z.strictObject({
+  // KiB of memory per hash. OWASP's argon2id minimum is 19456 (19 MiB).
+  memoryCost: z
+    .number()
+    .int()
+    .min(19_456, { error: "must be at least 19456 (OWASP minimum)" })
+    .max(4_194_304),
+  // Iterations. OWASP pairs 19 MiB with 2 iterations.
+  timeCost: z.number().int().min(2, { error: "must be at least 2 (OWASP minimum)" }).max(20),
+  parallelism: z.number().int().min(1).max(16),
+  // Longest password accepted, in UTF-8 bytes. Stops attackers from sending
+  // megabyte passwords to make hashing slow.
+  maxLength: z.number().int().min(64).max(4096),
+});
+
+// ---- jwt (jose) ---------------------------------------------------------
+
+const jwtSchema = z.strictObject({
+  // HMAC only: the key is JWT_SECRET. One algorithm, so a token signed with
+  // any other algorithm (or "none") is rejected.
+  algorithm: z.enum(["HS256", "HS384", "HS512"]),
+  // jose time span, e.g. "15m", "1h", "7d".
+  expiresIn: z.string().regex(/^\d+\s?(s|sec|secs|m|min|mins|h|hr|hrs|d|day|days|w|week|weeks)$/, {
+    error: 'must be a time span like "15m", "1h" or "7d"',
+  }),
+  issuer: nonEmpty.optional(),
+  audience: nonEmpty.optional(),
+  // Allowed clock difference between servers, in seconds.
+  clockToleranceSec: z.number().int().min(0).max(300),
+});
+
 // ---- The whole config ---------------------------------------------------
 
 export const websecConfigSchema = z.strictObject({
@@ -326,4 +397,7 @@ export const websecConfigSchema = z.strictObject({
   logging: loggingSchema,
   trustProxy: trustProxySchema,
   env: envSchema,
+  access: accessSchema,
+  passwords: passwordsSchema,
+  jwt: jwtSchema,
 });

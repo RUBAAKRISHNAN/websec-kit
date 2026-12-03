@@ -10,8 +10,9 @@ export { defaults } from "./defaults";
 export { formatPath, WebsecConfigError, type ConfigIssue } from "./errors";
 export { deepFreeze, deepMerge, isPlainObject } from "./merge";
 export { resolveConfig } from "./resolveConfig";
-export { websecConfigSchema } from "./schema";
+export { websecConfigSchema, type LoggerLike } from "./schema";
 export type {
+  AccessConfig,
   BodyLimitConfig,
   CookiesConfig,
   CorsConfig,
@@ -21,7 +22,9 @@ export type {
   EnvConfig,
   EnvSource,
   HeadersConfig,
+  JwtConfig,
   LoggingConfig,
+  PasswordsConfig,
   RateLimitConfig,
   ResolvedWebsecConfig,
   ResolveOptions,

@@ -1,5 +1,8 @@
 import type * as z from "zod";
-import type { websecConfigSchema } from "./schema";
+import type { LoggerLike, websecConfigSchema } from "./schema";
+
+/** Values used as-is, never made partial or read-only (functions, loggers). */
+type Leaf = ((...args: never[]) => unknown) | LoggerLike;
 
 /*
  * All config types come from the zod schema with `z.infer`. Never write
@@ -20,24 +23,31 @@ export type ValidationConfig = WebsecConfig["validation"];
 export type LoggingConfig = WebsecConfig["logging"];
 export type TrustProxyConfig = WebsecConfig["trustProxy"];
 export type EnvConfig = WebsecConfig["env"];
+export type AccessConfig = WebsecConfig["access"];
+export type PasswordsConfig = WebsecConfig["passwords"];
+export type JwtConfig = WebsecConfig["jwt"];
 
 /**
  * Every property optional, at every level. Arrays stay whole because the
  * merge replaces arrays rather than merging them item by item.
  * `| undefined` is explicit because the repo uses exactOptionalPropertyTypes.
  */
-export type DeepPartial<T> = T extends readonly (infer U)[]
-  ? readonly U[]
-  : T extends object
-    ? { [K in keyof T]?: DeepPartial<T[K]> | undefined }
-    : T;
+export type DeepPartial<T> = T extends Leaf
+  ? T
+  : T extends readonly (infer U)[]
+    ? readonly U[]
+    : T extends object
+      ? { [K in keyof T]?: DeepPartial<T[K]> | undefined }
+      : T;
 
 /** Read-only at every level, matching the frozen object resolveConfig returns. */
-export type DeepReadonly<T> = T extends readonly (infer U)[]
-  ? readonly DeepReadonly<U>[]
-  : T extends object
-    ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
-    : T;
+export type DeepReadonly<T> = T extends Leaf
+  ? T
+  : T extends readonly (infer U)[]
+    ? readonly DeepReadonly<U>[]
+    : T extends object
+      ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
+      : T;
 
 /** What a user writes: any subset of the full config. */
 export type WebsecUserConfig = DeepPartial<WebsecConfig>;

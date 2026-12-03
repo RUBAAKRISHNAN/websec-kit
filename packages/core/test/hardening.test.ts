@@ -304,3 +304,46 @@ describe("security review: csrf.ignorePaths can't cover the whole site", () => {
     expect(resolveConfig({ csrf: { ignorePaths: paths } }, quiet).csrf.ignorePaths).toEqual(paths);
   });
 });
+
+describe("phase 2 config additions", () => {
+  it("accepts a csrf session hook and a logger, and leaves them unfrozen", () => {
+    // Like a real pino logger: a class instance, not a plain object.
+    class FakeLogger {
+      info(): void {}
+      warn(): void {}
+      error(): void {}
+      child(): this {
+        return this;
+      }
+    }
+    const logger = new FakeLogger();
+    const getSessionIdentifier = () => "session-1";
+    const config = resolveConfig({ csrf: { getSessionIdentifier }, logging: { logger } }, quiet);
+    expect(config.csrf.getSessionIdentifier).toBe(getSessionIdentifier);
+    expect(config.logging.logger).toBe(logger);
+    expect(Object.isFrozen(logger)).toBe(false);
+  });
+
+  it("rejects a non-function hook and a non-logger", () => {
+    const issues = issuesFor({ csrf: { getSessionIdentifier: "x" }, logging: { logger: {} } });
+    expect(issues.map((i) => i.path).sort()).toEqual([
+      "csrf.getSessionIdentifier",
+      "logging.logger",
+    ]);
+  });
+
+  it("enforces the OWASP argon2id minimums and JWT settings", () => {
+    const issues = issuesFor({
+      passwords: { memoryCost: 1024, timeCost: 1 },
+      jwt: { algorithm: "none", expiresIn: "forever" },
+      access: { missingResourceStatus: 500 },
+    });
+    expect(issues.map((i) => i.path).sort()).toEqual([
+      "access.missingResourceStatus",
+      "jwt.algorithm",
+      "jwt.expiresIn",
+      "passwords.memoryCost",
+      "passwords.timeCost",
+    ]);
+  });
+});

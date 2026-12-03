@@ -138,9 +138,13 @@ export function deepMerge(
   return mergeValues(base, safeOverride) as Record<string, unknown>;
 }
 
-/** Freezes an object and everything inside it, so nobody can change it later. */
+/**
+ * Freezes plain objects and arrays, and everything inside them, so nobody can
+ * change them later. Other objects (e.g. a pino logger passed in config) are
+ * left alone: they belong to the caller and may need to change.
+ */
 export function deepFreeze<T>(value: T): T {
-  if (typeof value === "object" && value !== null) {
+  if (Array.isArray(value) || isPlainObject(value)) {
     for (const key of Object.keys(value)) {
       deepFreeze((value as Record<string, unknown>)[key]);
     }

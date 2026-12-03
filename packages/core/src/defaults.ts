@@ -21,6 +21,8 @@ export const defaults: WebsecConfig = deepFreeze<WebsecConfig>({
         defaultSrc: ["'self'"],
         // No inline or third-party scripts: the main defence-in-depth against XSS.
         scriptSrc: ["'self'"],
+        // No inline event handlers like onclick="...": a classic XSS payload shape.
+        scriptSrcAttr: ["'none'"],
         // Same for styles (inline styles can leak data via CSS selectors).
         styleSrc: ["'self'"],
         // data: URLs are common for small images and cannot run script.
@@ -181,5 +183,29 @@ export const defaults: WebsecConfig = deepFreeze<WebsecConfig>({
     requiredSecrets: ["SESSION_SECRET", "CSRF_SECRET", "JWT_SECRET"],
     // 32 characters: enough entropy for HMAC keys when randomly generated.
     minSecretLength: 32,
+  },
+
+  access: {
+    enabled: true,
+    // Honest "not found"; switch to 403 to hide which ids exist.
+    missingResourceStatus: 404,
+  },
+
+  // OWASP Password Storage Cheat Sheet: argon2id, m=19 MiB, t=2, p=1.
+  passwords: {
+    memoryCost: 19_456,
+    timeCost: 2,
+    parallelism: 1,
+    // 1 KiB is far longer than any passphrase but keeps hashing cost bounded.
+    maxLength: 1024,
+  },
+
+  jwt: {
+    // HMAC-SHA256 with JWT_SECRET; the only algorithm accepted when verifying.
+    algorithm: "HS256",
+    // Short-lived: a stolen token is useful for 15 minutes at most.
+    expiresIn: "15m",
+    // 5 seconds absorbs small clock drift between servers.
+    clockToleranceSec: 5,
   },
 });
