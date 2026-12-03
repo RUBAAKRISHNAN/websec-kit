@@ -59,6 +59,7 @@ const statics: StaticHelpers & Pick<Websec, "protect"> = {
   requireAuth: (verify) => instance().requireAuth(verify),
   requireOwner: (getOwnerId) => instance().requireOwner(getOwnerId),
   guardParams: () => instance().guardParams(),
+  guardBody: (options) => instance().guardBody(options),
   secureCookie: (res, name, value, options) => instance().secureCookie(res, name, value, options),
   cspNonce: () => instance().cspNonce(),
   csrfToken: (req, res) => instance().csrfToken(req, res),
@@ -83,6 +84,7 @@ export default websec;
 export type { WebsecHelpers, WebsecStack } from "./instance";
 export type { WebsecContext } from "./context";
 export type { SecureCookieOptions } from "./cookies";
+export type { GuardBodyOptions } from "./guardBody";
 export type { OwnerLookup, VerifyFn, WebsecUser } from "./access";
 export type { StandardSchemaV1, ValidationIssue, ValidationSchemas } from "./validate";
 export { hashPassword, needsRehash, PasswordError, verifyPassword } from "./passwords";

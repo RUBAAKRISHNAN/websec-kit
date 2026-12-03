@@ -10,7 +10,13 @@ export { defaults } from "./defaults";
 export { formatPath, WebsecConfigError, type ConfigIssue } from "./errors";
 export { deepFreeze, deepMerge, isPlainObject } from "./merge";
 export { resolveConfig } from "./resolveConfig";
-export { websecConfigSchema, type LoggerLike } from "./schema";
+export {
+  websecConfigSchema,
+  type LoggerLike,
+  type RateLimitStoreContext,
+  type RateLimitStoreFactory,
+  type RateLimitStoreLike,
+} from "./schema";
 export type {
   AccessConfig,
   BodyLimitConfig,

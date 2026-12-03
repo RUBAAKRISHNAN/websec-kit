@@ -277,7 +277,51 @@ describe("review #12: risky production choices warn", () => {
       { trustProxy: true, env: { enabled: false }, cookies: { domain: "example.com" } },
       { env: { NODE_ENV: "production" }, warn },
     );
-    expect(messages).toHaveLength(3);
+    // trustProxy, env checks, __Host- prefix, and the per-process rate-limit note.
+    expect(messages).toHaveLength(4);
+  });
+
+  it("notes once that rate limits are per-process, only in strict mode and only without a store", () => {
+    const strict = collectWarnings();
+    resolveConfig({}, { env: prodEnv, warn: strict.warn });
+    expect(strict.messages).toEqual([
+      "websec-kit: Rate limits are per-process. Set rateLimit.store if you run more than one instance.",
+    ]);
+    const withStore = collectWarnings();
+    const store = () => ({
+      increment: () => 1,
+      decrement: () => undefined,
+      resetKey: () => undefined,
+    });
+    resolveConfig({ rateLimit: { store } }, { env: prodEnv, warn: withStore.warn });
+    expect(withStore.messages).toEqual([]);
+    const dev = collectWarnings();
+    resolveConfig({}, { env: { ...prodEnv, NODE_ENV: "development" }, warn: dev.warn });
+    expect(dev.messages).toEqual([]);
+  });
+
+  it("asks for a store factory, not a store object, and checks onStoreError values", () => {
+    const store = { increment: () => 1, decrement: () => undefined, resetKey: () => undefined };
+    const issues = issuesFor({
+      rateLimit: { store: store as never, authRoutes: { onStoreError: "ignore" as never } },
+    });
+    expect(issues.map((i) => i.path).sort()).toEqual([
+      "rateLimit.authRoutes.onStoreError",
+      "rateLimit.store",
+    ]);
+    expect(issues.find((i) => i.path === "rateLimit.store")?.message).toMatch(/factory/);
+  });
+
+  it("keeps a store factory usable after freezing", () => {
+    const store = () => ({
+      increment: () => 1,
+      decrement: () => undefined,
+      resetKey: () => undefined,
+    });
+    const config = resolveConfig({ rateLimit: { store } }, quiet);
+    expect(config.rateLimit.store).toBe(store);
+    expect(config.rateLimit.authRoutes.onStoreError).toBe("block");
+    expect(config.rateLimit.global.onStoreError).toBe("allow");
   });
 });
 

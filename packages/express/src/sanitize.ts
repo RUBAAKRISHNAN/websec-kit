@@ -43,7 +43,7 @@ export function isDangerousKey(key: string): boolean {
 }
 
 /** Walks objects and arrays without recursion (deep JSON can't overflow the stack). */
-function walk(
+export function walk(
   root: unknown,
   visit: (container: Record<string, unknown>, key: string) => boolean,
 ): boolean {
@@ -104,7 +104,7 @@ export function sanitizeString(value: string): string {
   return MARKUP.test(value) ? DOMPurify.sanitize(value) : value;
 }
 
-function sanitizeTree(root: unknown): void {
+export function sanitizeTree(root: unknown): void {
   walk(root, (container, key) => {
     const value = container[key];
     if (typeof value === "string" && !VERBATIM_KEY.test(key))

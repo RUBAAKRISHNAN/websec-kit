@@ -144,6 +144,11 @@ function bestEffortEnvironmentIssues(
  * warnings, not errors, because each has legitimate uses.
  */
 function warnAboutRiskyProductionChoices(config: WebsecConfig, warn: (m: string) => void): void {
+  if (config.rateLimit.enabled && config.rateLimit.store === undefined) {
+    warn(
+      "websec-kit: Rate limits are per-process. Set rateLimit.store if you run more than one instance.",
+    );
+  }
   if (config.trustProxy === true) {
     warn(
       "websec-kit: trustProxy is true, so the client IP comes from X-Forwarded-For. Anyone who " +

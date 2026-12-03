@@ -16,7 +16,8 @@ export type BlockReason =
   | "CORS_BLOCKED"
   | "NOSQL_KEY_BLOCKED"
   | "AUTH_REQUIRED"
-  | "FORBIDDEN_OWNER";
+  | "FORBIDDEN_OWNER"
+  | "BODY_REJECTED";
 
 /** The path without the query string: query strings often carry tokens. */
 export function pathOf(req: { originalUrl?: string; url?: string }): string {

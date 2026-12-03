@@ -174,7 +174,44 @@ const corsSchema = z
 
 // ---- rateLimit (express-rate-limit) -------------------------------------
 
-const limiter = z.strictObject({ enabled, windowMs, limit: positiveInt });
+// What to do when a shared store (e.g. Redis) fails: let the request through
+// without limiting ("allow"), or refuse it with 503 ("block").
+const onStoreError = z.enum(["allow", "block"]);
+
+const limiter = z.strictObject({ enabled, windowMs, limit: positiveInt, onStoreError });
+
+/**
+ * The parts of an express-rate-limit Store that websec-kit relies on. Written
+ * here (not imported) so core has no dependency on express-rate-limit.
+ */
+export interface RateLimitStoreLike {
+  increment: (key: string) => unknown;
+  decrement: (key: string) => unknown;
+  resetKey: (key: string) => unknown;
+  init?: (options: never) => unknown;
+  get?: (key: string) => unknown;
+  resetAll?: () => unknown;
+  shutdown?: () => unknown;
+  localKeys?: boolean;
+  prefix?: string;
+}
+
+/** What websec-kit passes to the store factory, once per limiter. */
+export interface RateLimitStoreContext {
+  /** Which limiter the store is for. */
+  readonly name: "global" | "auth";
+  /** A key prefix unique to that limiter, e.g. "websec:auth:". */
+  readonly prefix: string;
+  /** The limiter's window, for stores that set expiry themselves. */
+  readonly windowMs: number;
+}
+
+/**
+ * A FUNCTION that returns a new store. express-rate-limit refuses to share
+ * one store object between two limiters, so websec-kit asks for a new one
+ * per limiter (global and auth), each with its own key prefix.
+ */
+export type RateLimitStoreFactory = (context: RateLimitStoreContext) => RateLimitStoreLike;
 
 const rateLimitSchema = z.strictObject({
   enabled,
@@ -182,6 +219,15 @@ const rateLimitSchema = z.strictObject({
   authRoutes: limiter.extend({ skipSuccessfulRequests: z.boolean() }),
   standardHeaders: z.union([z.boolean(), z.enum(["draft-6", "draft-7", "draft-8"])]),
   legacyHeaders: z.boolean(),
+  // Optional shared store (Redis, Memcached...) so several server instances
+  // share one count. Without it, counts are per process.
+  store: z
+    .custom<RateLimitStoreFactory>((value) => typeof value === "function", {
+      error:
+        "must be a function that returns a store, e.g. ({ prefix }) => new RedisStore({ sendCommand, prefix }). " +
+        "express-rate-limit needs a separate store object for each limiter, so pass a factory, not a store.",
+    })
+    .optional(),
 });
 
 // ---- bodyLimit (express.json / express.urlencoded) ----------------------

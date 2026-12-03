@@ -10,7 +10,7 @@ import { createCspNonce } from "./cspNonce";
 import { createErrorHandler, createNotFound } from "./errors";
 import { createSecurityHeaders } from "./headers";
 import { createLogger } from "./logger";
-import { createGlobalRateLimit, createLimiter } from "./rateLimit";
+import { createAuthRateLimit, createGlobalRateLimit } from "./rateLimit";
 import { createRequestContext } from "./requestContext";
 import {
   createGuardParams,
@@ -19,6 +19,7 @@ import {
   createParameterPollution,
 } from "./sanitize";
 import { createValidate, type ValidationSchemas } from "./validate";
+import { createGuardBody, type GuardBodyOptions } from "./guardBody";
 
 /** The helpers attached to the array websec() returns. */
 export interface WebsecHelpers {
@@ -34,6 +35,8 @@ export interface WebsecHelpers {
   requireOwner(getOwnerId: OwnerLookup): RequestHandler;
   /** Blocks "$"-prefixed route params and sanitizes the rest (params are empty in global middleware). */
   guardParams(): RequestHandler;
+  /** NoSQL/HTML checks for bodies read by a route's own parser. Place it after that parser. */
+  guardBody(options?: GuardBodyOptions): RequestHandler;
   /** Sets a cookie with the safe defaults; returns the final name (maybe "__Host-" prefixed). */
   secureCookie(res: Response, name: string, value: string, options?: SecureCookieOptions): string;
   /** Adds a fresh CSP nonce for this response in res.locals.nonce. */
@@ -100,20 +103,21 @@ export function createInstance(
     return csrf;
   };
 
+  // Built at startup (not on first use) so a bad rateLimit.store fails immediately.
+  const authLimiter =
+    rateLimit.enabled && rateLimit.authRoutes.enabled
+      ? createAuthRateLimit(ctx)
+      : passThrough("authLimiter");
+
   const helpers: WebsecHelpers = {
     context: ctx,
-    authLimiter: () => {
-      const auth = rateLimit.authRoutes;
-      if (!rateLimit.enabled || !auth.enabled) return passThrough("authLimiter");
-      const limiter = createLimiter(ctx, auth);
-      return function authLimiter(req, res, next) {
-        void limiter(req, res, next);
-      };
-    },
+    // The same limiter every time: one shared count for all auth routes.
+    authLimiter: () => authLimiter,
     validate: (schemas) => createValidate(ctx, schemas),
     requireAuth: (verify) => createRequireAuth(ctx, verify),
     requireOwner: (getOwnerId) => createRequireOwner(ctx, getOwnerId),
     guardParams: () => createGuardParams(ctx),
+    guardBody: (opts) => createGuardBody(ctx, opts),
     secureCookie: (res, name, value, opts) => setSecureCookie(ctx, res, name, value, opts),
     cspNonce: () => createCspNonce(ctx),
     csrfToken: (req, res) => requireCsrf().token(req, res),

@@ -1,8 +1,8 @@
 import type * as z from "zod";
-import type { LoggerLike, websecConfigSchema } from "./schema";
+import type { LoggerLike, RateLimitStoreFactory, websecConfigSchema } from "./schema";
 
 /** Values used as-is, never made partial or read-only (functions, loggers). */
-type Leaf = ((...args: never[]) => unknown) | LoggerLike;
+type Leaf = ((...args: never[]) => unknown) | LoggerLike | RateLimitStoreFactory;
 
 /*
  * All config types come from the zod schema with `z.infer`. Never write

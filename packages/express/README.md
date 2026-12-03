@@ -99,7 +99,8 @@ websec.protect(app, (app, security) => {
 
 | Helper                                          | What it does                                                                                                                               |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `security.authLimiter()`                        | Strict limiter for login, signup and password reset.                                                                                       |
+| `security.authLimiter()`                        | Strict limiter for login, signup and password reset. One shared count for every route that uses it.                                        |
+| `security.guardBody(options?)`                  | NoSQL and HTML checks for bodies read by a route's own parser (see "Custom body parsers").                                                 |
 | `security.validate({ body, query, params })`    | Validates with any [Standard Schema](https://standardschema.dev) library (zod, valibot, arktype). The parsed values replace the originals. |
 | `security.requireAuth(verify)`                  | 401 unless `verify(req)` returns a user; sets `req.user`.                                                                                  |
 | `security.requireOwner(getOwnerId)`             | 403 unless the resource's owner is `req.user.id`.                                                                                          |
@@ -113,6 +114,78 @@ websec.protect(app, (app, security) => {
 The same helpers are available as `websec.authLimiter()` and so on. They use
 the most recent `websec()` call.
 
+## Custom body parsers
+
+websec's built-in checks only see bodies read by its own JSON and form
+parsers. A route with its own parser (`express.text()`, `express.raw()`,
+multer, JSON with a vendor content type) must add `guardBody()` **after**
+that parser:
+
+```js
+import multer from "multer";
+
+const upload = multer({ dest: "uploads/" });
+
+app.post("/notes", express.text(), security.guardBody(), (req, res) => {
+  // req.body is the cleaned text
+});
+
+app.post("/avatar", upload.single("avatar"), security.guardBody(), (req, res) => {
+  // req.file.originalname has no "/", "\", ".." or control characters
+});
+```
+
+What it does:
+
+- strings and nested objects/arrays get the same NoSQL-key check and HTML
+  cleaning as the global stack (password, secret and token fields are left
+  exactly as sent);
+- multer file **names** with path tricks (`../`, `\`, NUL, control
+  characters) get `400 BODY_REJECTED`; file contents are never read;
+- a `Buffer` body (`express.raw()`) is binary data and is passed on
+  untouched (logged once at `info`).
+
+Options can only turn checks off for that route, never on:
+`security.guardBody({ html: false, noSqlKeys: false, files: false })`.
+
+## Sharing rate limits between servers
+
+With one server, the default in-memory counts are fine. With several
+instances behind a load balancer, each would count separately, so give
+websec a shared store. `rateLimit.store` is a **function** that returns a
+new store: express-rate-limit does not allow one store object to be shared
+by two limiters, so websec calls it once for the global limiter and once
+for the auth limiter. websec also adds its own key prefix
+(`websec:global:` / `websec:auth:`), so the two counts never mix.
+
+Example with [`rate-limit-redis`](https://github.com/express-rate-limit/rate-limit-redis)
+(maintained by the express-rate-limit team; websec-kit does not install it):
+
+```js
+import { createClient } from "redis";
+import { RedisStore } from "rate-limit-redis";
+
+const client = createClient({ url: process.env.REDIS_URL });
+await client.connect();
+
+const security = websec({
+  rateLimit: {
+    store: ({ prefix }) =>
+      new RedisStore({ sendCommand: (...args) => client.sendCommand(args), prefix }),
+  },
+});
+```
+
+If the store fails (Redis down), `onStoreError` decides:
+
+| Limiter                | Default   | Meaning                                                             |
+| ---------------------- | --------- | ------------------------------------------------------------------- |
+| `rateLimit.global`     | `"allow"` | Requests pass without limiting, so the site stays up.               |
+| `rateLimit.authRoutes` | `"block"` | Logins get `503 RATE_LIMIT_UNAVAILABLE`, so guessing stays blocked. |
+
+Failures are logged at most once a minute per limiter. In strict mode
+without a store, websec notes once at startup that limits are per-process.
+
 ## Things to know
 
 - **CSRF and logins.** By default a CSRF token is bound to an anonymous,
@@ -124,8 +197,8 @@ the most recent `websec()` call.
   ignored and clients can't fake their IP. Behind a load balancer, set it to
   the number of proxy hops (for example `1`). websec-kit logs a warning when
   the setting looks wrong.
-- **Several servers.** Rate limits are kept in memory per process. With more
-  than one instance, give express-rate-limit a shared store (such as Redis).
+- **Several servers.** Without `rateLimit.store`, rate limits are counted in
+  memory per process (see "Sharing rate limits between servers").
 - **Sanitizing is a second line of defence.** Input HTML is cleaned with
   DOMPurify, but the real fix for XSS is encoding output in your templates.
 - **Route params** are checked only by `validate({ params })` or
@@ -146,9 +219,8 @@ false` makes websec reject unknown top-level keys instead.
 - **CSRF tokens come from a header only** (`x-csrf-token`). Classic HTML
   `<form>` posts without JavaScript can't send one; such forms need a small
   script, or that path in `csrf.ignorePaths` with another defence.
-- **Rate limits per route.** Each `authLimiter()` call has its own counter.
-  Create one and reuse it on login and password reset if they should share
-  the 5 attempts.
+- **One auth counter.** Every route that uses `authLimiter()` shares one
+  count per client, so 5 attempts means 5 across login, signup and reset.
 - **`trustProxy: true`** trusts every `X-Forwarded-For` hop, so anyone can
   fake their IP. Use the number of proxy hops instead.
 

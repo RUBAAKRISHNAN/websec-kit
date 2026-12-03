@@ -70,7 +70,12 @@ describe("NODE_ENV: strict unless development or test", () => {
 
   it("warns (without failing) when NODE_ENV is unset but secrets are fine", () => {
     const { warn, messages } = collectWarnings();
-    resolveConfig({}, { env: secrets, warn });
+    resolveConfig(
+      {
+        rateLimit: { store: () => ({ increment: () => 1, decrement: () => 0, resetKey: () => 0 }) },
+      },
+      { env: secrets, warn },
+    );
     expect(messages).toEqual([expect.stringContaining("NODE_ENV is not set")]);
   });
 });

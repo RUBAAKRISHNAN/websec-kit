@@ -79,7 +79,8 @@ export const defaults: WebsecConfig = deepFreeze<WebsecConfig>({
     enabled: true,
     // 100 requests per 15 minutes per IP: slows scraping and brute force,
     // fine for normal browsing of an API-backed page.
-    global: { enabled: true, windowMs: FIFTEEN_MINUTES, limit: 100 },
+    // If a shared store fails, keep the site up: requests pass unlimited (logged).
+    global: { enabled: true, windowMs: FIFTEEN_MINUTES, limit: 100, onStoreError: "allow" },
     authRoutes: {
       enabled: true,
       // 5 login/signup/reset attempts per 15 minutes: blocks password guessing.
@@ -88,6 +89,9 @@ export const defaults: WebsecConfig = deepFreeze<WebsecConfig>({
       // Successful logins still count, so an attacker can't reset the counter
       // by logging into their own account between guesses.
       skipSuccessfulRequests: false,
+      // If a shared store fails, refuse logins (503) rather than allow
+      // unlimited password guessing.
+      onStoreError: "block",
     },
     // The current IETF draft: one combined "RateLimit" header.
     standardHeaders: "draft-8",
