@@ -13,18 +13,20 @@ not make an application "unhackable".
 
 ## Repository layout
 
-| Path                      | Contents                                              |
-| ------------------------- | ----------------------------------------------------- |
-| `packages/core`           | Config schema, defaults, merge logic, shared types    |
-| `packages/express`        | The `websec()` middleware (published as `websec-kit`) |
-| `packages/frontend`       | Browser sanitizer, CSRF-aware fetch, safe links       |
-| `packages/cli`            | `websec init` and `websec audit`                      |
-| `examples/vulnerable-app` | Deliberately insecure demo (never deploy)             |
-| `examples/protected-app`  | Same app protected by websec-kit                      |
-| `tests/`                  | Attack-simulation tests                               |
-| `docs/`                   | Architecture, threat model, notes                     |
+| Path                      | Contents                                                 |
+| ------------------------- | -------------------------------------------------------- |
+| `packages/core`           | Config schema, defaults, merge logic, shared types       |
+| `packages/express`        | The `websec()` middleware (published as `websec-kit`)    |
+| `packages/frontend`       | Browser sanitizer, CSRF-aware fetch, safe links          |
+| `packages/cli`            | `websec init` and `websec audit` (published as `websec`) |
+| `examples/vulnerable-app` | Deliberately insecure demo (never deploy)                |
+| `examples/protected-app`  | Same app protected by websec-kit                         |
+| `tests/`                  | Attack-simulation tests                                  |
+| `docs/`                   | Architecture, threat model, notes                        |
 
 ## Development
+
+Requires Node.js 22 or newer. CI runs on Node 22 and 24.
 
 ```sh
 npm install

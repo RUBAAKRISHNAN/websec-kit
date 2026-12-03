@@ -13,7 +13,7 @@ Thanks for helping. A few ground rules keep a security library trustworthy.
 
 ## Setup
 
-Requires Node.js 20.19+ (22 LTS recommended).
+Requires Node.js 22.13+ (the dev tools need it; the published packages support Node 22 and 24).
 
 ```sh
 npm install

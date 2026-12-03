@@ -19,7 +19,7 @@ Report it privately through GitHub's
 
 Please include:
 
-- the affected package and version (`websec-kit`, `@websec-kit/frontend`, ...),
+- the affected package and version (`websec-kit`, `@websec-kit/core`, `@websec-kit/frontend`, `websec`),
 - your configuration (redact secrets),
 - steps to reproduce, or a minimal proof of concept,
 - the impact you expect (what an attacker gains).
