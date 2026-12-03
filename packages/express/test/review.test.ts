@@ -43,6 +43,19 @@ describe.each(expressVersions)("review fixes (%s)", (_name, createApp) => {
     expect(res.body).toEqual({ body });
   });
 
+  it("still sanitizes ordinary fields whose names only contain those words", async () => {
+    const { app } = makeApp(createApp, { csrf: { enabled: false } }, echo);
+    const body = {
+      bypass: "<img src=x onerror=1>",
+      secretQuestion: "<script>x</script>q",
+      tokenName: "<b onclick=1>t</b>",
+    };
+    const res = await request(app).post("/echo").send(body);
+    expect(res.body).toEqual({
+      body: { bypass: '<img src="x">', secretQuestion: "q", tokenName: "<b>t</b>" },
+    });
+  });
+
   it("sanitizes the query on both Express versions even with hpp off", async () => {
     const { app } = makeApp(createApp, { sanitize: { hpp: { enabled: false } } }, echo);
     const res = await request(app).get("/q").query({ x: "<img src=x onerror=alert(1)>" });
@@ -188,4 +201,3 @@ describe("JWT age limit from the review", () => {
     await expect(verifyToken(noIat)).rejects.toBeInstanceOf(TokenError);
   });
 });
-

@@ -83,7 +83,8 @@ const DANGEROUS_SCHEME = /^(javascript:|vbscript:|data:text\/html)/;
  * would lock the user out, and secrets/tokens are compared exactly. They
  * are never rendered as HTML, so sanitizing them protects nothing.
  */
-const VERBATIM_KEY = /pass(word|wd|phrase)?$|secret|token/i;
+const VERBATIM_KEY =
+  /^(?:[a-z]*[_-]?)?(?:password|passwd|passphrase|secret|token)$|(?:password|passwd|passphrase|secret|token)(?:[_-]?(?:confirm|confirmation|again|repeat))?$/i;
 /** Looks like markup: "<" followed by a letter, "/", "!" or "?". */
 const MARKUP = /<[a-z!/?]/i;
 
