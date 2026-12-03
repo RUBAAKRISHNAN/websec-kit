@@ -1,0 +1,41 @@
+{
+  "name": "websec-kit-monorepo",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Monorepo for websec-kit: strong-default security middleware for Node.js/Express.",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "packages/core",
+    "packages/express",
+    "packages/frontend",
+    "packages/cli",
+    "examples/*"
+  ],
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "npm run lint && npm run typecheck && npm run build && npm run test"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "20.19.43",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
+    "globals": "17.15.0",
+    "prettier": "3.10.2",
+    "tsup": "8.5.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "4.1.12"
+  }
+}

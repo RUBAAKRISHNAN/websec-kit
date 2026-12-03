@@ -1,0 +1,17 @@
+{
+  // Root config used only for `npm run typecheck` and editor support.
+  // It type-checks every package's source and all tests in one pass.
+  // "paths" points workspace imports at source, so type-checking works
+  // before anything is built.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "paths": {
+      "@websec-kit/core": ["./packages/core/src/index.ts"],
+      "websec-kit": ["./packages/express/src/index.ts"],
+      "@websec-kit/frontend": ["./packages/frontend/src/index.ts"]
+    }
+  },
+  "include": ["packages/*/src/**/*.ts", "packages/*/test/**/*.ts", "tests/**/*.ts", "*.config.ts"],
+  "exclude": ["**/dist/**", "**/node_modules/**"]
+}

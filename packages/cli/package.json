@@ -1,0 +1,19 @@
+{
+  "name": "@websec-kit/cli",
+  "version": "0.0.0",
+  "description": "websec CLI: set up websec-kit in a project and audit a codebase or running site.",
+  "license": "MIT",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "build": "tsup"
+  },
+  "bin": {
+    "websec": "./dist/index.js"
+  }
+}

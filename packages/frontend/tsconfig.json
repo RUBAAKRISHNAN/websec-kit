@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  // Frontend helpers run in browsers, so the DOM types are available here.
+  "compilerOptions": { "lib": ["ES2022", "DOM", "DOM.Iterable"] },
+  "include": ["src/**/*.ts"]
+}

@@ -1,0 +1,7 @@
+{
+  "name": "protected-app",
+  "version": "0.0.0",
+  "private": true,
+  "description": "websec-kit demo app (built in Phase 5).",
+  "type": "module"
+}
