@@ -292,3 +292,15 @@ describe("review #13: secrets", () => {
     expect(inspect(config, { showHidden: true, depth: 10 })).not.toContain(prodEnv.JWT_SECRET);
   });
 });
+
+describe("security review: csrf.ignorePaths can't cover the whole site", () => {
+  it.each(["/", "/*", "//*", "/api//x"])("rejects %s", (path) => {
+    const issues = issuesFor({ csrf: { ignorePaths: [path] } });
+    expect(issues[0]?.path).toBe("csrf.ignorePaths[0]");
+  });
+
+  it("accepts specific routes", () => {
+    const paths = ["/api/webhooks", "/api/*"];
+    expect(resolveConfig({ csrf: { ignorePaths: paths } }, quiet).csrf.ignorePaths).toEqual(paths);
+  });
+});

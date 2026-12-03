@@ -236,7 +236,17 @@ const csrfSchema = z.strictObject({
   // Routes authenticated by an API token (not cookies) cannot be forged
   // cross-site, so they may skip CSRF. Exact path or "/prefix/*".
   ignorePaths: z.array(
-    z.string().regex(PATH_PATTERN, { error: 'must be a path like "/api/webhooks" or "/api/*"' }),
+    z
+      .string()
+      .regex(PATH_PATTERN, {
+        error: 'must be a path like "/api/webhooks" or "/api/*"',
+        abort: true,
+      })
+      // "/", "/*" or "//..." would exempt the whole site (or be ambiguous);
+      // to switch CSRF off everywhere, use csrf.enabled: false explicitly.
+      .refine((path) => path !== "/" && path !== "/*" && !path.includes("//"), {
+        error: 'must name specific routes; "/" and "/*" would switch CSRF off for the whole site',
+      }),
   ),
   size: z.number().int().min(16).max(128),
 });
