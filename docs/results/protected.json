@@ -7,7 +7,7 @@
       "title": "Possible SQL built from strings",
       "detail": "If a value in the string comes from a request, this is SQL injection.",
       "fix": "Use parameters: db.all(\"SELECT * FROM users WHERE name = ?\", [name]), or your query builder's placeholders.",
-      "location": "src/app.js:250"
+      "location": "src/app.js:272"
     },
     {
       "id": "node-env-not-production",
