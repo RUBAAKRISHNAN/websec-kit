@@ -1,5 +1,9 @@
 # websec-kit
 
+<!-- Replace OWNER/REPO with your GitHub user and repository name. -->
+
+[![CI](https://github.com/OWNER/REPO/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/ci.yml)
+
 Strong-default security middleware for Node.js/Express: one call, one config,
 proven packages underneath.
 
@@ -53,7 +57,11 @@ ownership checks.
 
 ## Development
 
-Requires Node.js 22 or newer. CI runs on Node 22 and 24.
+Requires Node.js 22 or newer: `websec-kit` itself declares `^22.22.2 || >=24.15.0`,
+and the demo apps need `node:sqlite` (unflagged from 22.13.0; it prints an
+`ExperimentalWarning`). CI runs on the newest Node 22 and Node 24
+([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)); security scans are
+described in [docs/ci-security.md](./docs/ci-security.md).
 
 ```sh
 npm install

@@ -30,7 +30,7 @@ export default defineConfig({
       // The CLI's executable entry only wires real stdin/stdout into runCli();
       // it is exercised by packages/cli/test/built.test.ts in a child process.
       exclude: ["packages/cli/src/index.ts"],
-      reporter: ["text", "html"],
+      reporter: ["text", "html", "json-summary"],
       thresholds: {
         // Phase 1 target: the config layer must be thoroughly tested.
         "packages/core/src/**": { lines: 90, functions: 90, branches: 90, statements: 90 },
