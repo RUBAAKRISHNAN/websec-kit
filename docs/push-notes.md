@@ -58,8 +58,32 @@ set as this repository's `user.email` for future commits.
 
 ## 6. Push
 
-Pending the maintainer's "yes" after the push summary.
+After the maintainer's "yes": `origin` =
+https://github.com/RUBAAKRISHNAN/websec-kit.git, `git push -u origin main`,
+41 commits up to `0b01873`. No tags, no force. Backup branches stay local.
 
-## 7. First CI run
+## 7. First CI run (read through the public GitHub API, read-only)
 
-Pending.
+| Workflow / job                          | Result  |
+| --------------------------------------- | ------- |
+| CI / Node 22                            | failure |
+| CI / Node 24                            | failure |
+| Security / CodeQL (security-extended)   | success |
+| Security / gitleaks (full history)      | success |
+| Security / Semgrep                      | success |
+| Security / Dependency audit, signatures | success |
+| Security / ZAP baseline (vulnerable)    | success |
+| Security / ZAP baseline (protected)     | failure |
+
+- **CI (both Node versions):** `tests/packages.test.ts` reported
+  "OS user name" in the `websec` README. On GitHub Actions the OS user is
+  `runner`, and the CLI README uses the word "runner". False positive;
+  fixed locally in `12f145d` (generic CI accounts are skipped; the
+  home-folder and repo-path checks still run). Not pushed yet.
+- **ZAP (protected app):** zap-baseline exited 2 (= at least one WARN
+  alert). Which alert can't be read without signing in (job logs and
+  artifacts need authentication). Needs the job log or the `zap-protected`
+  artifact.
+- Expected problems that did not occur: lockfile Linux optional packages,
+  `node:sqlite` on Node 24, pinned digests/SHAs, gitleaks licence, Semgrep
+  config, CodeQL (the repository is public, so it ran).
