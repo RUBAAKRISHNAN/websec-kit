@@ -88,6 +88,7 @@ app protected by websec-kit, or, where noted, unit tests.
 | Reading another user's data (IDOR)           | `requireOwner()`                                                                                            | you add                                              | [idor](./tests/attacks/idor.test.ts)                                                             |
 | Weak password storage                        | `hashPassword()`: argon2id with OWASP's parameters                                                          | you add                                              | [weak-storage](./tests/attacks/weak-storage.test.ts)                                             |
 | Clickjacking, MIME sniffing, referrer leaks  | `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff`, `no-referrer`                                 | yes                                                  | unit tests ([headers](./packages/express/test/headers.test.ts))                                  |
+| Abuse of powerful browser features           | `Permissions-Policy` turns off camera, microphone, geolocation, payment, USB and others                     | yes                                                  | unit tests ([permissionsPolicy](./packages/express/test/permissionsPolicy.test.ts))              |
 | Faked client IPs dodging the rate limit      | `X-Forwarded-For` ignored unless you set `trustProxy`                                                       | yes                                                  | [brute-force](./tests/attacks/brute-force.test.ts)                                               |
 
 The SQL injection test ([sql-injection](./tests/attacks/sql-injection.test.ts))
@@ -125,8 +126,8 @@ Be clear about these before relying on it:
   paths (a header, a route's own parser without `guardBody()`, data from a
   database) are not checked. Never deep-merge untrusted data into your own
   objects.
-- **Some headers are not set:** `Permissions-Policy` and
-  `Cross-Origin-Embedder-Policy` (see [docs/threat-model.md](./docs/threat-model.md)).
+- **One header is not set:** `Cross-Origin-Embedder-Policy` (see
+  [docs/threat-model.md](./docs/threat-model.md)).
 
 ## Middleware order
 
@@ -209,34 +210,53 @@ such as `staging` count as production. In production every name in
 
 ### `headers` (helmet)
 
-| Option                                                             | Default               | Meaning                                                                    |
-| ------------------------------------------------------------------ | --------------------- | -------------------------------------------------------------------------- |
-| `headers.enabled`                                                  | `true`                | Send the security headers below.                                           |
-| `headers.contentSecurityPolicy.enabled`                            | `true`                | Send a Content-Security-Policy.                                            |
-| `headers.contentSecurityPolicy.reportOnly`                         | `false`               | Only report violations instead of blocking.                                |
-| `headers.contentSecurityPolicy.directives`                         | see below             | Any CSP directive in camelCase; `null` removes one (except `defaultSrc`).  |
-| `headers.contentSecurityPolicy.directives.defaultSrc`              | `["'self'"]`          | Fallback for most other directives. Cannot be removed.                     |
-| `headers.contentSecurityPolicy.directives.scriptSrc`               | `["'self'"]`          | No inline or third-party scripts (use `cspNonce()` for one inline script). |
-| `headers.contentSecurityPolicy.directives.scriptSrcAttr`           | `["'none'"]`          | No inline event handlers such as `onclick`.                                |
-| `headers.contentSecurityPolicy.directives.styleSrc`                | `["'self'"]`          | No inline styles.                                                          |
-| `headers.contentSecurityPolicy.directives.imgSrc`                  | `["'self'", "data:"]` | Images from this site and `data:` URLs.                                    |
-| `headers.contentSecurityPolicy.directives.objectSrc`               | `["'none'"]`          | No plugins.                                                                |
-| `headers.contentSecurityPolicy.directives.baseUri`                 | `["'self'"]`          | An injected `<base>` can't redirect relative URLs.                         |
-| `headers.contentSecurityPolicy.directives.frameAncestors`          | `["'none'"]`          | No site may frame this one (clickjacking).                                 |
-| `headers.contentSecurityPolicy.directives.formAction`              | `["'self'"]`          | Forms submit only to this site.                                            |
-| `headers.contentSecurityPolicy.directives.upgradeInsecureRequests` | `[]` (on)             | Load `http://` sub-resources over HTTPS.                                   |
-| `headers.strictTransportSecurity.enabled`                          | `true`                | Send HSTS.                                                                 |
-| `headers.strictTransportSecurity.maxAge`                           | `31536000`            | One year, in seconds.                                                      |
-| `headers.strictTransportSecurity.includeSubDomains`                | `true`                | Covers subdomains too.                                                     |
-| `headers.strictTransportSecurity.preload`                          | `false`               | Opt in to the preload list (hard to undo).                                 |
-| `headers.xContentTypeOptions`                                      | `true`                | `nosniff`.                                                                 |
-| `headers.xFrameOptions.enabled`                                    | `true`                | Legacy clickjacking header.                                                |
-| `headers.xFrameOptions.action`                                     | `"deny"`              | `"deny"` or `"sameorigin"`.                                                |
-| `headers.referrerPolicy.enabled`                                   | `true`                | Send Referrer-Policy.                                                      |
-| `headers.referrerPolicy.policy`                                    | `"no-referrer"`       | Any standard Referrer-Policy value.                                        |
-| `headers.crossOriginOpenerPolicy`                                  | `"same-origin"`       | Isolates the window from pages it opens.                                   |
-| `headers.crossOriginResourcePolicy`                                | `"same-origin"`       | `"same-origin"`, `"same-site"` or `"cross-origin"`.                        |
-| `headers.xPoweredBy`                                               | `false`               | `false` removes `X-Powered-By: Express`.                                   |
+| Option                                                             | Default               | Meaning                                                                                                                        |
+| ------------------------------------------------------------------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `headers.enabled`                                                  | `true`                | Send the security headers below.                                                                                               |
+| `headers.contentSecurityPolicy.enabled`                            | `true`                | Send a Content-Security-Policy.                                                                                                |
+| `headers.contentSecurityPolicy.reportOnly`                         | `false`               | Only report violations instead of blocking.                                                                                    |
+| `headers.contentSecurityPolicy.directives`                         | see below             | Any CSP directive in camelCase; `null` removes one (except `defaultSrc`).                                                      |
+| `headers.contentSecurityPolicy.directives.defaultSrc`              | `["'self'"]`          | Fallback for most other directives. Cannot be removed.                                                                         |
+| `headers.contentSecurityPolicy.directives.scriptSrc`               | `["'self'"]`          | No inline or third-party scripts (use `cspNonce()` for one inline script).                                                     |
+| `headers.contentSecurityPolicy.directives.scriptSrcAttr`           | `["'none'"]`          | No inline event handlers such as `onclick`.                                                                                    |
+| `headers.contentSecurityPolicy.directives.styleSrc`                | `["'self'"]`          | No inline styles.                                                                                                              |
+| `headers.contentSecurityPolicy.directives.imgSrc`                  | `["'self'", "data:"]` | Images from this site and `data:` URLs.                                                                                        |
+| `headers.contentSecurityPolicy.directives.objectSrc`               | `["'none'"]`          | No plugins.                                                                                                                    |
+| `headers.contentSecurityPolicy.directives.baseUri`                 | `["'self'"]`          | An injected `<base>` can't redirect relative URLs.                                                                             |
+| `headers.contentSecurityPolicy.directives.frameAncestors`          | `["'none'"]`          | No site may frame this one (clickjacking).                                                                                     |
+| `headers.contentSecurityPolicy.directives.formAction`              | `["'self'"]`          | Forms submit only to this site.                                                                                                |
+| `headers.contentSecurityPolicy.directives.upgradeInsecureRequests` | `[]` (on)             | Load `http://` sub-resources over HTTPS.                                                                                       |
+| `headers.strictTransportSecurity.enabled`                          | `true`                | Send HSTS.                                                                                                                     |
+| `headers.strictTransportSecurity.maxAge`                           | `31536000`            | One year, in seconds.                                                                                                          |
+| `headers.strictTransportSecurity.includeSubDomains`                | `true`                | Covers subdomains too.                                                                                                         |
+| `headers.strictTransportSecurity.preload`                          | `false`               | Opt in to the preload list (hard to undo).                                                                                     |
+| `headers.xContentTypeOptions`                                      | `true`                | `nosniff`.                                                                                                                     |
+| `headers.xFrameOptions.enabled`                                    | `true`                | Legacy clickjacking header.                                                                                                    |
+| `headers.xFrameOptions.action`                                     | `"deny"`              | `"deny"` or `"sameorigin"`.                                                                                                    |
+| `headers.referrerPolicy.enabled`                                   | `true`                | Send Referrer-Policy.                                                                                                          |
+| `headers.referrerPolicy.policy`                                    | `"no-referrer"`       | Any standard Referrer-Policy value.                                                                                            |
+| `headers.crossOriginOpenerPolicy`                                  | `"same-origin"`       | Isolates the window from pages it opens.                                                                                       |
+| `headers.crossOriginResourcePolicy`                                | `"same-origin"`       | `"same-origin"`, `"same-site"` or `"cross-origin"`.                                                                            |
+| `headers.xPoweredBy`                                               | `false`               | `false` removes `X-Powered-By: Express`.                                                                                       |
+| `headers.permissionsPolicy.enabled`                                | `true`                | Send `Permissions-Policy`.                                                                                                     |
+| `headers.permissionsPolicy.features`                               | see below             | Feature name to allowlist: `[]` off, `["self"]` this origin, `["*"]` all, `"https://..."` an origin; `null` drops the feature. |
+| `headers.permissionsPolicy.features.accelerometer`                 | `[]`                  | Off for this page and its frames.                                                                                              |
+| `headers.permissionsPolicy.features.ambient-light-sensor`          | `[]`                  | Off for this page and its frames.                                                                                              |
+| `headers.permissionsPolicy.features.bluetooth`                     | `[]`                  | Off for this page and its frames.                                                                                              |
+| `headers.permissionsPolicy.features.camera`                        | `[]`                  | Off for this page and its frames.                                                                                              |
+| `headers.permissionsPolicy.features.display-capture`               | `[]`                  | Off for this page and its frames.                                                                                              |
+| `headers.permissionsPolicy.features.geolocation`                   | `[]`                  | Off for this page and its frames.                                                                                              |
+| `headers.permissionsPolicy.features.gyroscope`                     | `[]`                  | Off for this page and its frames.                                                                                              |
+| `headers.permissionsPolicy.features.hid`                           | `[]`                  | Off for this page and its frames.                                                                                              |
+| `headers.permissionsPolicy.features.idle-detection`                | `[]`                  | Off for this page and its frames.                                                                                              |
+| `headers.permissionsPolicy.features.magnetometer`                  | `[]`                  | Off for this page and its frames.                                                                                              |
+| `headers.permissionsPolicy.features.microphone`                    | `[]`                  | Off for this page and its frames.                                                                                              |
+| `headers.permissionsPolicy.features.midi`                          | `[]`                  | Off for this page and its frames.                                                                                              |
+| `headers.permissionsPolicy.features.payment`                       | `[]`                  | Off for this page and its frames.                                                                                              |
+| `headers.permissionsPolicy.features.screen-wake-lock`              | `[]`                  | Off for this page and its frames.                                                                                              |
+| `headers.permissionsPolicy.features.serial`                        | `[]`                  | Off for this page and its frames.                                                                                              |
+| `headers.permissionsPolicy.features.usb`                           | `[]`                  | Off for this page and its frames.                                                                                              |
+| `headers.permissionsPolicy.features.xr-spatial-tracking`           | `[]`                  | Off for this page and its frames.                                                                                              |
 
 ### `cors`
 
@@ -390,6 +410,22 @@ From `@websec-kit/frontend` (browser, and Node with jsdom): `sanitizeHtml`,
 - The default CSP allows scripts only from your origin: build tools that
   inject inline scripts need a nonce (`security.cspNonce()`) or a build that
   emits files.
+
+### Allow a browser feature (Permissions-Policy)
+
+The default `Permissions-Policy` turns off powerful features most sites
+never use. To let your own pages use one again, set it in one line; the
+other features stay off:
+
+```js
+app.use(websec({ headers: { permissionsPolicy: { features: { geolocation: ["self"] } } } }));
+```
+
+Use `["self", "https://maps.example.com"]` to allow a framed origin too,
+`null` to leave the feature out of the header, or
+`permissionsPolicy: { enabled: false }` to send no header at all.
+Features not in the default list (`fullscreen`, `autoplay`,
+`picture-in-picture`, `web-share`, passkeys) keep the browser's defaults.
 
 ### Next.js with a custom server
 

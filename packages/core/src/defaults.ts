@@ -58,6 +58,31 @@ export const defaults: WebsecConfig = deepFreeze<WebsecConfig>({
     crossOriginOpenerPolicy: "same-origin",
     // Other origins may not embed our resources (stops cross-site data reads).
     crossOriginResourcePolicy: "same-origin",
+    // Permissions-Policy: powerful browser features most sites never use are
+    // turned off for this page and every frame in it. Re-enable one with,
+    // for example, features: { geolocation: ["self"] }.
+    permissionsPolicy: {
+      enabled: true,
+      features: {
+        accelerometer: [],
+        "ambient-light-sensor": [],
+        bluetooth: [],
+        camera: [],
+        "display-capture": [],
+        geolocation: [],
+        gyroscope: [],
+        hid: [],
+        "idle-detection": [],
+        magnetometer: [],
+        microphone: [],
+        midi: [],
+        payment: [],
+        "screen-wake-lock": [],
+        serial: [],
+        usb: [],
+        "xr-spatial-tracking": [],
+      },
+    },
     // Hides "X-Powered-By: Express" so attackers learn less about the stack.
     xPoweredBy: false,
   },

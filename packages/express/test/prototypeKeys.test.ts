@@ -84,23 +84,24 @@ describe.each(expressVersions)("prototype-pollution keys (%s)", (name, createApp
     expect((await postJson(app, "/echo", json)).status).toBe(200);
   });
 
-  it.each(["/echo?__proto__=1", "/echo?constructor[prototype][admin]=1", "/echo?__proto__[admin]=1"])(
-    "never lets %s reach the route",
-    async (url) => {
-      const { app } = build();
-      const res = await request(app).get(url);
-      if (name === "express 5") {
-        // Node's simple query parser keeps these keys: they must be refused.
-        expect(codeOf(res)).toBe("PROTOTYPE_KEY_BLOCKED");
-      } else if (res.status === 200) {
-        // Express 4's qs drops prototype keys itself; the route sees none.
-        const { keys } = res.body as { keys: string[] };
-        expect(keys.some((k) => /__proto__|constructor/.test(k))).toBe(false);
-      } else {
-        expect(codeOf(res)).toBe("PROTOTYPE_KEY_BLOCKED");
-      }
-    },
-  );
+  it.each([
+    "/echo?__proto__=1",
+    "/echo?constructor[prototype][admin]=1",
+    "/echo?__proto__[admin]=1",
+  ])("never lets %s reach the route", async (url) => {
+    const { app } = build();
+    const res = await request(app).get(url);
+    if (name === "express 5") {
+      // Node's simple query parser keeps these keys: they must be refused.
+      expect(codeOf(res)).toBe("PROTOTYPE_KEY_BLOCKED");
+    } else if (res.status === 200) {
+      // Express 4's qs drops prototype keys itself; the route sees none.
+      const { keys } = res.body as { keys: string[] };
+      expect(keys.some((k) => /__proto__|constructor/.test(k))).toBe(false);
+    } else {
+      expect(codeOf(res)).toBe("PROTOTYPE_KEY_BLOCKED");
+    }
+  });
 
   it("guardParams refuses a __proto__ param and allows 'constructor'", async () => {
     const { app } = build();

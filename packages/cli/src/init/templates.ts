@@ -61,6 +61,9 @@ const BODY = `{
     referrerPolicy: { enabled: true, policy: "no-referrer" },
     crossOriginOpenerPolicy: "same-origin",
     crossOriginResourcePolicy: "same-origin",
+    // Turns off powerful browser features (camera, microphone, geolocation,
+    // payment, usb and more). Allow one for this site: { geolocation: ["self"] }.
+    permissionsPolicy: { enabled: true, features: {} },
     // Hides "X-Powered-By: Express".
     xPoweredBy: false,
   },

@@ -25,6 +25,28 @@ export function cspDirectives(
 }
 
 /**
+ * Formats the Permissions-Policy header (a structured-field dictionary):
+ * [] -> camera=(), ["self"] -> camera=(self), ["*"] -> camera=*, origins are
+ * quoted strings. Dropped (null) features are left out; "" means no header.
+ * The schema already refused names and values that could break the syntax.
+ */
+export function permissionsPolicyHeader(
+  features: Readonly<Record<string, readonly string[] | null>>,
+): string {
+  const parts: string[] = [];
+  for (const [name, allow] of Object.entries(features)) {
+    if (allow === null) continue;
+    if (allow.length === 1 && allow[0] === "*") {
+      parts.push(`${name}=*`);
+      continue;
+    }
+    const items = allow.map((entry) => (entry === "self" ? "self" : `"${entry}"`));
+    parts.push(`${name}=(${items.join(" ")})`);
+  }
+  return parts.join(", ");
+}
+
+/**
  * Step 2: security headers (helmet).
  *
  * WHY HERE: right after the request id and before anything that can end the
@@ -56,7 +78,13 @@ export function createSecurityHeaders(ctx: WebsecContext): RequestHandler {
     // helmet's xPoweredBy: true means "remove the header"; ours means "keep it".
     xPoweredBy: !h.xPoweredBy,
   });
+  // helmet has no Permissions-Policy, so it is built once here and set
+  // before helmet runs (same place, so errors and 404s carry it too).
+  const permissionsPolicy = h.permissionsPolicy.enabled
+    ? permissionsPolicyHeader(h.permissionsPolicy.features)
+    : "";
   return function securityHeaders(req, res, next) {
+    if (permissionsPolicy !== "") res.setHeader("Permissions-Policy", permissionsPolicy);
     middleware(req, res, next);
   };
 }

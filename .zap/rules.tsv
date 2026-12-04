@@ -8,5 +8,4 @@
 # These two were predicted from the app's real response headers (checked
 # with curl against the app in strict mode), not yet from a ZAP run in CI:
 # confirm or remove them after the first run (see docs/ci-security.md).
-10063	IGNORE	(Permissions Policy Header Not Set: websec-kit does not set Permissions-Policy yet; the demo uses no powerful browser features. Tracked as an open decision for the kit.)
 90004	IGNORE	(Insufficient Site Isolation Against Spectre: COOP and CORP are same-origin; COEP require-corp is not set by default because it breaks cross-origin images and embeds for typical apps.)

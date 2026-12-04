@@ -83,6 +83,27 @@ const cspDirectives = z
     }
   });
 
+// Permissions-Policy: a feature name ("camera", "xr-spatial-tracking") maps
+// to its allowlist. [] = "()" (off everywhere), ["self"] = this origin only,
+// ["*"] = every origin, "https://host[:port]" = that origin. null drops the
+// feature from the header. The patterns keep values that could break the
+// header (quotes, commas, spaces) out.
+const PERMISSIONS_FEATURE_PATTERN = /^[a-z][a-z0-9-]*$/;
+const PERMISSIONS_ORIGIN_PATTERN = /^https:\/\/[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$/;
+const permissionsAllowEntry = z.union([
+  z.literal("self"),
+  z.literal("*"),
+  z.string().regex(PERMISSIONS_ORIGIN_PATTERN, {
+    error: 'must be "self", "*" or an origin such as "https://example.com" (no path)',
+  }),
+]);
+const permissionsAllowlist = z
+  .array(permissionsAllowEntry)
+  .refine((list) => !list.includes("*") || list.length === 1, {
+    error: '"*" already allows every origin; use it alone',
+  })
+  .nullable();
+
 const headersSchema = z.strictObject({
   enabled,
   contentSecurityPolicy: z.strictObject({
@@ -118,6 +139,22 @@ const headersSchema = z.strictObject({
     "unsafe-none",
   ]),
   crossOriginResourcePolicy: z.enum(["same-origin", "same-site", "cross-origin"]),
+  permissionsPolicy: z.strictObject({
+    enabled,
+    // Names are checked here rather than in the key schema, so the error
+    // names the bad key and says what a valid one looks like.
+    features: z.record(z.string(), permissionsAllowlist).superRefine((features, ctx) => {
+      for (const name of Object.keys(features)) {
+        if (!PERMISSIONS_FEATURE_PATTERN.test(name)) {
+          ctx.addIssue({
+            code: "custom",
+            path: [name],
+            message: 'feature names are lowercase words joined by "-", such as "camera"',
+          });
+        }
+      }
+    }),
+  }),
   // true = keep the X-Powered-By header. false (default) = remove it.
   xPoweredBy: z.boolean(),
 });
