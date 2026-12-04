@@ -1,0 +1,143 @@
+# CI and security automation
+
+Everything here runs on GitHub Actions after the repository is pushed. Each
+workflow has read-only permissions by default (`contents: read`), checks out
+the code without keeping the token (`persist-credentials: false`), pins every
+action to a full commit SHA and every container image to a digest, and has a
+time limit. No workflow takes a URL or other free text as input, and none runs
+on `pull_request_target`. `tests/workflows.test.ts` (part of `npm run check`)
+fails if any of these rules is broken.
+
+These checks reduce risk; they do not prove the project is secure.
+
+## `ci.yml`: build and test
+
+| Job                  | What it does                                                                                                                                                                                                    |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Node 22`, `Node 24` | `npm ci`, `npm run check` (build, lint, typecheck, unit and workflow tests), then `npm run test:attacks` as its own step. On Node 24 it also uploads the coverage totals and an informational `npm audit` JSON. |
+
+- **Catches:** build, type and lint errors; failing unit tests; coverage
+  below 90% in a library package; an attack test where the protected app
+  stops resisting; workflow files that break the rules above.
+- **Cannot catch:** anything the tests don't exercise.
+- **Reading a failure:** open the failed step; vitest prints the failing test
+  and the assertion. Coverage failures name the package and the metric.
+
+## `security.yml`: security checks
+
+Runs on pull requests, pushes to `main`, by hand, and every Monday (new
+advisories and rules appear even when the code doesn't change). Each check is
+its own job, so one failure never hides another.
+
+### `audit`: dependency audit and signatures
+
+- `npm audit --audit-level=high` fails on any **high or critical** advisory in
+  the installed dependency tree (low and moderate are reported, not fatal).
+- `npm audit signatures` checks that every installed package's **registry
+  signature** (and its **provenance attestation**, where the package has one)
+  matches npm's public keys.
+- **Catches:** known vulnerable versions; a tampered tarball or registry mirror.
+- **Cannot catch:** a malicious package its real author published, unknown
+  (0-day) vulnerabilities, or vulnerabilities in our own code.
+- **Reading a failure:** the log lists each advisory with the package, the
+  path to it and the fixed version. Update the dependency (Dependabot usually
+  opens the pull request), or, if no fix exists, decide whether the
+  vulnerable code is reachable and record the decision.
+
+### `secrets`: gitleaks (full history)
+
+- Uses the official gitleaks **release binary**, checked against the SHA-256
+  published with the release, not `gitleaks-action` (that action needs a
+  license key for organization accounts and posts PR comments with a token).
+- First a **self-test**: a random, fake GitHub-token-shaped value is planted
+  in a temp folder outside the repository and the scan must fail on it. Then
+  it scans **every commit**.
+- `.gitleaks.toml` extends the built-in rules and allowlists **nothing** (a
+  full-history scan found no false positives; the demo passwords don't look
+  like secrets to it).
+- **Catches:** API keys, tokens and private keys in any commit, even ones
+  later deleted.
+- **Cannot catch:** secrets that don't match a known pattern (plain
+  passwords), or secrets that were never committed.
+- **Reading a failure:** the log shows the rule, file, line and commit (the
+  secret itself is redacted). A real secret must be **revoked and rotated**
+  first: deleting it from git does not make it safe. Then remove it from the
+  code (and, if needed, from history).
+
+### `semgrep`: static analysis
+
+- Community rule sets `p/owasp-top-ten`, `p/javascript`, `p/typescript` and
+  `p/nodejs`, from the official `semgrep/semgrep` image pinned by digest. No
+  Semgrep account or token; metrics off; the code is mounted read-only.
+- `.semgrepignore` excludes only `examples/vulnerable-app/` (deliberately
+  insecure). Tests are scanned too. Two lines carry an inline
+  `nosemgrep: <rule id>` comment with the reason (an HTML encoder Semgrep
+  doesn't recognise; a deliberately insecure test fixture).
+- **Catches:** common injection, XSS and misconfiguration patterns.
+- **Cannot catch:** logic bugs, missing ownership checks, anything outside its
+  patterns.
+- **Reading a failure:** each finding names the rule, file and line with an
+  explanation. Fix the code; suppress only a confirmed false positive, inline,
+  with the rule id and a reason.
+
+### `codeql`: semantic analysis
+
+- `github/codeql-action` for JavaScript and TypeScript with the
+  `security-extended` queries. This is the only job with a write permission
+  (`security-events: write`), to upload results.
+- `.github/codeql/codeql-config.yml` ignores `examples/vulnerable-app` and
+  build output.
+- **Free only for public repositories** (or private ones with GitHub Advanced
+  Security). Results appear in the repository's **Security** tab, under
+  **Code scanning**, not in the job log.
+- **Catches:** data flowing from user input to dangerous sinks across files.
+- **Cannot catch:** what it has no model for (custom sanitizers may cause false
+  positives; business logic).
+
+### `zap-protected` and `zap-vulnerable`: OWASP ZAP baseline
+
+- The official ZAP image (`ghcr.io/zaproxy/zaproxy`, pinned by digest) runs
+  `zap-baseline.py`: a short spider plus **passive** checks only (headers,
+  cookies, information leaks). It does not attack.
+- The app is started **inside the job on 127.0.0.1**, the protected one in
+  strict mode with throwaway secrets generated in the job. No workflow scans
+  anything else.
+- **Threshold:** any WARN or FAIL alert not accepted in `.zap/rules.tsv` fails
+  `zap-protected`. INFO alerts never fail. Each accepted alert has a reason.
+- `zap-vulnerable` is **evidence only** (`continue-on-error`): it shows what
+  the same scan finds without websec-kit.
+- HTML and JSON reports are uploaded as artifacts (14 days).
+- **Catches:** missing or weak security headers, insecure cookies, leaking
+  errors and versions.
+- **Cannot catch:** injection, access control, anything needing a login (the
+  baseline scan is passive and unauthenticated).
+- **Reading a failure:** the log lists each alert as `WARN-NEW` with its rule
+  id; the HTML artifact has the details. Fix the header or cookie, or, if the
+  alert is accepted on purpose, add it to `.zap/rules.tsv` with a reason.
+
+## First push checklist
+
+1. Create the repository on GitHub and push `main`.
+2. Replace the placeholders:
+   - `OWNER/REPO` in the CI badge in `README.md`;
+   - `@OWNER` in `.github/CODEOWNERS`.
+3. Settings → Code security: turn on **Dependabot alerts**, **Dependabot
+   security updates**, **Private vulnerability reporting** and, for a public
+   repository, **Secret scanning** and **Push protection**.
+4. Make the repository public if you want CodeQL for free (otherwise CodeQL
+   needs GitHub Advanced Security, or remove the `codeql` job).
+5. Open the **Actions** tab and check the first runs of **CI** and
+   **Security**. For `zap-protected`, download the report: if it raises an
+   alert that is acceptable, add it to `.zap/rules.tsv` with a reason; if the
+   two accepted alerts never appear, remove them.
+6. Settings → Branches: protect `main` (require a pull request; require the
+   status checks `Node 22`, `Node 24`, `Dependency audit and signatures`,
+   `Secret scan (gitleaks, full history)`, `Semgrep (OWASP Top 10, JS, TS,
+Node.js)`, `CodeQL (security-extended)` and `ZAP baseline (protected app)`;
+   block force pushes).
+7. For releases, follow "Releasing" in `docs/releasing.md` (environment
+   `npm-publish` with required reviewer, npm trusted publishing).
+
+Workflow syntax and behaviour can only be fully verified by real runs on
+GitHub; locally, `tests/workflows.test.ts` checks the rules, and gitleaks and
+Semgrep were run with the same pinned images and configs.

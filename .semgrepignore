@@ -1,0 +1,17 @@
+# Paths Semgrep skips (used by the `semgrep` job in .github/workflows/security.yml).
+# Having this file replaces Semgrep's built-in ignore list (which skips test
+# folders), so tests ARE scanned too. .gitignore is still honoured; the build
+# and dependency folders are listed here as well, to be explicit.
+node_modules/
+dist/
+coverage/
+
+# Deliberately insecure demo (INTENTIONALLY INSECURE, NEVER DEPLOY): every
+# route has a textbook flaw on purpose, so findings there are expected and
+# would only hide real ones. The protected app and all library code ARE scanned.
+examples/vulnerable-app/
+
+# tests/attacks is NOT excluded: a local run of the same four rule sets found
+# nothing in it (one deliberately insecure fixture in packages/cli/test has an
+# inline nosemgrep comment with its reason instead). Add a single payload
+# file here, with a reason, only if a future rule flags a deliberate payload.

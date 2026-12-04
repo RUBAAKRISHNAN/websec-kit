@@ -27,6 +27,8 @@ function insecureApp(): Express {
   });
   // A param route: a badly encoded param makes Express throw, and its
   // default error handler prints the stack outside production.
+  // (Deliberately insecure fixture for the audit to flag; never served.)
+  // nosemgrep: javascript.express.security.audit.xss.direct-response-write.direct-response-write
   app.get("/:page", (req, res) => res.send(req.params.page));
   app.set("env", "development");
   return app;

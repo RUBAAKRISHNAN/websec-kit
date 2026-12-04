@@ -186,6 +186,9 @@ export async function createApp(options = {}) {
     security.validate({ query: z.object({ name: z.string().max(100).default("stranger") }) }),
     (req, res) => {
       const name = String(req.query["name"] ?? "stranger");
+      // Semgrep doesn't know escapeHtml() (above) is an HTML encoder; it encodes
+      // & < > " ' and tests/attacks/xss-reflected.test.ts proves the escaping.
+      // nosemgrep: javascript.express.security.injection.raw-html-format.raw-html-format
       res.type("html").send(`<!doctype html><title>Hi</title><h1>Hello ${escapeHtml(name)}</h1>`);
     },
   );

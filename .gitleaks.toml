@@ -1,0 +1,20 @@
+# gitleaks configuration (used by the `secrets` job in .github/workflows/security.yml).
+#
+# It extends gitleaks' built-in rules and allowlists NOTHING.
+#
+# The demo credentials in this repository (examples/shared/seed.js:
+# "alice-demo-pass", "bob-demo-pass"; the random test secrets in
+# tests/attacks/harness.ts and scripts/generate-results.mjs, generated with
+# randomBytes at run time) are not matched by any built-in rule: a full-history
+# scan of every commit found no leaks without an allowlist. Adding path
+# allowlists would only create blind spots, so none are added.
+#
+# If a future demo fixture must contain a secret-shaped value, add the
+# narrowest allowlist possible here (one file path, under examples/ or a test
+# fixture folder), with a comment saying why the value is fake.
+# tests/workflows.test.ts fails if an allowlist names any other path.
+
+title = "websec-kit gitleaks config"
+
+[extend]
+useDefault = true

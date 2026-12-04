@@ -1,0 +1,12 @@
+# CodeQL configuration (used by the `codeql` job in .github/workflows/security.yml).
+name: websec-kit CodeQL config
+
+paths-ignore:
+  # Deliberately insecure demo (INTENTIONALLY INSECURE, NEVER DEPLOY): its
+  # flaws are intentional and documented; alerts there would bury real ones.
+  # The protected app and all library code ARE analysed.
+  - examples/vulnerable-app
+  # Build and dependency output.
+  - "**/dist"
+  - "**/node_modules"
+  - coverage
