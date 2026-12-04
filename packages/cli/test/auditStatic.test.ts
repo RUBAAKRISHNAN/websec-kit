@@ -145,15 +145,44 @@ describe("missing protections", () => {
   it("counts websec-kit, or the separate packages, as protection", () => {
     const viaKit = scan({
       "package.json": pkg({ dependencies: { express: "5" } }),
-      "app.js": 'import { websec } from "websec-kit";',
+      "app.js": 'import { websec } from "websec-kit";\napp.use(websec(config));',
     });
     expect(checkProtections(viaKit).findings).toEqual([]);
     const separate = scan({
       "package.json": pkg({
         dependencies: { express: "5", helmet: "8", "express-rate-limit": "8", "csrf-csrf": "4" },
       }),
+      "app.js": [
+        'import helmet from "helmet";',
+        'const { rateLimit } = require("express-rate-limit");',
+        'import { doubleCsrf } from "csrf-csrf/dist/index.js";',
+      ].join("\n"),
     });
     expect(checkProtections(separate).findings).toEqual([]);
+  });
+
+  it("needs the package imported (and websec() mounted), not just installed", () => {
+    const installedOnly = scan({
+      "package.json": pkg({
+        dependencies: { express: "5", "websec-kit": "0", helmet: "8", "csrf-csrf": "4" },
+      }),
+      "app.js": 'import express from "express";',
+    });
+    expect(ids(checkProtections(installedOnly))).toEqual([
+      "missing-security-headers",
+      "missing-rate-limit",
+      "missing-csrf",
+    ]);
+    const importedNotMounted = scan({
+      "package.json": pkg({ dependencies: { express: "5", "websec-kit": "0" } }),
+      "app.js": 'import { websec } from "websec-kit";',
+    });
+    expect(ids(checkProtections(importedNotMounted))).toHaveLength(3);
+    const protect = scan({
+      "package.json": pkg({ dependencies: { express: "5" } }),
+      "app.js": 'const { websec } = require("websec-kit");\nwebsec.protect(app);',
+    });
+    expect(ids(checkProtections(protect))).toEqual([]);
   });
 
   it("is skipped outside Express projects", () => {
@@ -214,16 +243,20 @@ describe("NODE_ENV", () => {
     for (const files of [
       { "package.json": pkg({ scripts: { start: "NODE_ENV=production node app.js" } }) },
       { "package.json": pkg(), Dockerfile: "FROM node:22\nENV NODE_ENV=production\n" },
-      { "package.json": pkg(), ".env.example": "NODE_ENV=production\n" },
+      { "package.json": pkg(), "docker-compose.yml": "environment:\n  NODE_ENV: production\n" },
     ]) {
       expect(ids(checkNodeEnv(scan(files)))).toEqual([]);
     }
+    // A template sets nothing where the app runs.
+    expect(
+      ids(checkNodeEnv(scan({ "package.json": pkg(), ".env.example": "NODE_ENV=production\n" }))),
+    ).toEqual(["node-env-not-production"]);
   });
 
   it("flags code that forces development mode", () => {
     const result = checkNodeEnv(
       scan({
-        ".env.example": "NODE_ENV=production",
+        Dockerfile: "ENV NODE_ENV=production",
         "app.js": 'app.set("env", "development");\nprocess.env.NODE_ENV = "development";\n',
       }),
     );

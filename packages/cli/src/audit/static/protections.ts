@@ -20,9 +20,14 @@ export function checkProtections(ctx: ScanContext): CheckResult {
     .filter((f) => isCode(f.path))
     .map((f) => f.text)
     .join("\n");
+  // Being installed is not enough: the package must be imported somewhere
+  // (import ... from "x", import "x", import("x"), require("x"); subpaths count).
   const uses = (name: string) =>
-    name in deps || new RegExp(`(?:from|require\\()\\s*["']${name}["']`).test(code);
-  if (uses("websec-kit")) return result();
+    new RegExp(
+      `(?:\\bfrom|\\bimport\\s*\\(?|\\brequire\\s*\\()\\s*["']${name.replaceAll(".", "\\.")}(?:/[^"']*)?["']`,
+    ).test(code);
+  // websec-kit must also be mounted: websec(...) or websec.protect(...).
+  if (uses("websec-kit") && /\bwebsec(?:\.protect)?\s*\(/.test(code)) return result();
 
   const findings: Finding[] = [];
   if (!PROVIDERS.headers.some(uses)) {

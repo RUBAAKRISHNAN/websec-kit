@@ -38,7 +38,11 @@ It:
 
 It never overwrites or edits an existing file without asking, and `--yes`
 never answers that question: with `--yes`, existing files are kept and
-listed as such.
+listed as such. It never writes through a symlink, and only edits an entry
+file that is a regular file inside the project.
+
+In a CommonJS entry file of an ES-module (or TypeScript) project, the
+config is loaded with `require("./security.config.js").default`.
 
 ## `websec audit`
 
@@ -62,23 +66,36 @@ websec audit --json --fail-under 80            # for CI
 - **`.env` files:** committed to git (critical) or not ignored (high).
   `.env.example` is fine.
 - **Hardcoded secrets:** private keys, AWS, Stripe, GitHub and Slack key
-  formats, and secret-sounding names assigned a long string. The value is
-  **never** printed, only the file and line.
+  formats (also in Dockerfiles and `.env.example`-style templates),
+  secret-sounding names assigned a long string, and fallbacks like
+  `process.env.JWT_SECRET || "..."`. The value is **never** printed, only
+  the file and line.
 - **Missing protections** in an Express app: security headers, rate
-  limiting and CSRF. websec-kit covers all three.
+  limiting and CSRF. A package counts only when the code imports it
+  (being in `package.json` is not enough); websec-kit covers all three
+  once `websec(...)` or `websec.protect(...)` is called.
 - **Vulnerable dependencies:** `npm audit --json`, summarised by severity.
   It needs a `package-lock.json` and network access; otherwise it is listed
   as skipped.
 - **`NODE_ENV`:** `NODE_ENV=production` set nowhere (start script,
-  Dockerfile, `.env.example`), or code that forces development mode.
-- **`eval`, `new Function` and string timers.**
-- **SQL built from strings** (template literals with `${}`, or `+`
-  concatenation).
+  Dockerfile, docker-compose, PM2 ecosystem file; a `.env.example` doesn't
+  count), or code that forces development mode.
+- **`eval`, `new Function`, string timers and `node:vm`** (`vm` is not a
+  sandbox).
+- **SQL built from strings** (template literals with `${}`, also over
+  several lines, or `+` concatenation).
+
+`audit` runs `git` and `npm` from your `PATH`, never from the scanned
+folder (a project could ship its own `git.exe` or `npm.cmd`), and turns
+off the repository's `core.fsmonitor` setting, which could otherwise run a
+program.
 
 **Live checks** (`--url`; GET requests only, all to the URL's origin):
 
-- Security headers: CSP (missing or weak), HSTS on https, nosniff, frame
-  protection, Referrer-Policy.
+- Security headers: CSP (missing, weak, or not restricting scripts at
+  all), HSTS of at least 180 days on https, nosniff, frame protection,
+  Referrer-Policy. Redirects on the same origin (e.g. `/` to `/login`) are
+  followed, up to 5.
 - Cookie flags: HttpOnly, SameSite, and Secure on https.
 - CORS: `*`, or a made-up origin reflected (critical when credentials are
   allowed).
@@ -87,7 +104,8 @@ websec audit --json --fail-under 80            # for CI
 - Error pages: badly encoded paths must not return stack traces or file
   paths.
 - Rate limiting: up to 150 quick requests must hit a `429`. This runs last,
-  so it doesn't affect the other checks.
+  so it doesn't affect the other checks. If requests start failing
+  part-way, the check is listed as skipped (the result is unknown).
 
 **Score:** start at 100 and subtract critical 25, high 10, medium 5, low 2.
 Each check counts once, at its worst severity, however many places it
@@ -95,7 +113,9 @@ fires, so 40 hardcoded secrets are one problem to fix. The score never goes
 below 0.
 
 **Exit codes:** `0` ok; `1` score below `--fail-under`; `2` usage error, a
-folder that doesn't exist, or an unreachable `--url`.
+folder that doesn't exist, or an unreachable `--url`. On exit code `2` the
+error goes to stderr and, even with `--json`, nothing is printed on
+stdout. `--url` may not contain a user name or password.
 
 **These are heuristics.** They catch common mistakes. A score of 100 is not
 proof that an app is secure, and a finding can be a false positive (for

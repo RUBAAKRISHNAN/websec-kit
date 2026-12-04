@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileState, isInsideDir } from "./safeFs";
 import { CliError } from "../errors";
 
 export type PackageManager = "npm" | "pnpm" | "yarn" | "bun";
@@ -51,10 +52,13 @@ export function detectProject(dir: string): ProjectInfo {
   }
   const deps = { ...manifest.devDependencies, ...manifest.dependencies };
   const main = typeof manifest.main === "string" ? manifest.main : undefined;
-  const entry =
-    main !== undefined && existsSync(join(dir, main))
-      ? main
-      : ENTRY_CANDIDATES.find((candidate) => existsSync(join(dir, candidate)));
+  // The entry may later be edited, so it must be a regular file inside the
+  // project: never a symlink, and never "main": "../other/app.js".
+  const usable = (file: string) => {
+    const path = join(dir, file);
+    return fileState(path) === "file" && isInsideDir(path, dir);
+  };
+  const entry = main !== undefined && usable(main) ? main : ENTRY_CANDIDATES.find((c) => usable(c));
 
   return {
     dir,

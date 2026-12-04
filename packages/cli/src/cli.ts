@@ -29,6 +29,13 @@ function url(value: string): string {
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw new InvalidArgumentError("--url must start with http:// or https://.");
   }
+  if (parsed.username !== "" || parsed.password !== "") {
+    // Not an InvalidArgumentError: commander would repeat the whole value
+    // (password included) in its message. CliError passes through as is.
+    throw new CliError(
+      "--url must not contain a user name or password: they would end up in reports and CI logs.",
+    );
+  }
   return parsed.href;
 }
 

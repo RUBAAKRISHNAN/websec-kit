@@ -16,6 +16,10 @@ export interface LiveOptions {
 const PROBE_ORIGIN = "https://websec-audit.invalid";
 const BURST_LIMIT = 150;
 const REQUEST_TIMEOUT_MS = 10_000;
+const MAX_REDIRECTS = 5;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+/** HSTS shorter than this (180 days) protects too briefly; websec-kit sends one year. */
+const MIN_HSTS_SECONDS = 15_552_000;
 /** Badly encoded paths make many frameworks throw, which shows how errors are rendered. */
 const ERROR_PATHS = ["/%E0%A4%A", "/api/%E0%A4%A", "/websec-audit-missing-page"];
 /** A stack frame ("at fn (/srv/app.js:10:5)"), an absolute file path, or node_modules. */
@@ -35,17 +39,42 @@ export async function runLiveChecks(target: string, options: LiveOptions): Promi
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
 
-  let home: Response;
-  try {
-    home = await get(url, { origin: PROBE_ORIGIN });
-    await home.arrayBuffer();
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new CliError(`Could not reach ${url.href} (${reason}). Is the server running?`);
-  }
-
   const findings: Finding[] = [];
   const skipped: Skipped[] = [];
+
+  // The home page, following redirects on the same origin (e.g. "/" -> "/login")
+  // so headers are checked on a real page, not just on a redirect.
+  let home: Response | undefined;
+  let address = url;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    try {
+      home = await get(address, { origin: PROBE_ORIGIN });
+      await home.arrayBuffer();
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new CliError(`Could not reach ${address.href} (${reason}). Is the server running?`);
+    }
+    const location = home.headers.get("location");
+    if (!REDIRECT_STATUSES.has(home.status) || location === null) break;
+    const next = new URL(location, address);
+    if (next.origin !== url.origin) {
+      skipped.push({
+        id: "redirect",
+        reason: `${address.pathname} redirects to another origin (${next.origin}), which is not checked; headers were read from the redirect itself`,
+      });
+      break;
+    }
+    if (hop === MAX_REDIRECTS) {
+      skipped.push({
+        id: "redirect",
+        reason: `more than ${String(MAX_REDIRECTS)} redirects; headers were read from the last one`,
+      });
+      break;
+    }
+    address = next;
+  }
+  if (home === undefined) throw new CliError(`Could not reach ${url.href}.`);
+
   const https = url.protocol === "https:";
   checkHeaders(home.headers, https, findings, skipped);
   checkCookies(home.headers.getSetCookie(), https, isLocal(url), findings);
@@ -54,7 +83,7 @@ export async function runLiveChecks(target: string, options: LiveOptions): Promi
   await checkHttpsRedirect(url, get, findings, skipped);
   await checkErrorPages(url, get, findings);
   // Last, so the burst's 429s don't affect the other checks.
-  if (options.burst) await checkRateLimit(url, get, findings);
+  if (options.burst) await checkRateLimit(url, get, findings, skipped);
   else skipped.push({ id: "rate-limit", reason: "--no-burst was given" });
   return result(findings, skipped);
 }
@@ -83,7 +112,10 @@ function checkHeaders(
     );
     const scripts = directives.get("script-src") ?? directives.get("default-src") ?? [];
     const hasNonceOrHash = scripts.some((v) => /^'(?:nonce|sha256|sha384|sha512)-/.test(v));
+    // Neither directive at all: the policy doesn't restrict scripts (e.g. only frame-ancestors).
+    const unrestricted = !directives.has("script-src") && !directives.has("default-src");
     const weak =
+      unrestricted ||
       (scripts.includes("'unsafe-inline'") && !hasNonceOrHash) ||
       scripts.includes("'unsafe-eval'") ||
       scripts.some((v) => v === "*" || v === "http:" || v === "https:" || v === "data:");
@@ -92,8 +124,10 @@ function checkHeaders(
         id: "csp-weak",
         severity: "medium",
         title: "Content-Security-Policy allows inline or untrusted scripts",
-        detail: `script-src is "${scripts.join(" ")}", so an injected <script> may still run.`,
-        fix: "Remove 'unsafe-inline' / 'unsafe-eval' / wildcards from script-src; use nonces (websec-kit's security.cspNonce()) for inline scripts you need.",
+        detail: unrestricted
+          ? "The policy has neither script-src nor default-src, so it doesn't restrict scripts at all."
+          : `script-src is "${scripts.join(" ")}", so an injected <script> may still run.`,
+        fix: "Set script-src 'self' (or default-src 'self') without 'unsafe-inline' / 'unsafe-eval' / wildcards; use nonces (websec-kit's security.cspNonce()) for inline scripts you need.",
         location: "Content-Security-Policy",
       });
     }
@@ -101,7 +135,11 @@ function checkHeaders(
 
   if (!https) {
     skipped.push({ id: "hsts", reason: "HSTS only applies to https URLs" });
-  } else if (!/max-age=\d{7,}/i.test(headers.get("strict-transport-security") ?? "")) {
+  } else if (
+    Number(
+      /max-age\s*=\s*"?(\d+)/i.exec(headers.get("strict-transport-security") ?? "")?.[1] ?? 0,
+    ) < MIN_HSTS_SECONDS
+  ) {
     findings.push({
       id: "hsts-missing",
       severity: "high",
@@ -299,7 +337,12 @@ async function checkErrorPages(url: URL, get: Get, findings: Finding[]): Promise
   }
 }
 
-async function checkRateLimit(url: URL, get: Get, findings: Finding[]): Promise<void> {
+async function checkRateLimit(
+  url: URL,
+  get: Get,
+  findings: Finding[],
+  skipped: Skipped[],
+): Promise<void> {
   // Sequential, so this is a burst from one client, not a flood.
   for (let i = 0; i < BURST_LIMIT; i++) {
     let status: number;
@@ -307,7 +350,13 @@ async function checkRateLimit(url: URL, get: Get, findings: Finding[]): Promise<
       const response = await get(url);
       status = response.status;
       await response.arrayBuffer();
-    } catch {
+    } catch (error) {
+      // Can't tell: the server may have dropped us (a limit) or just failed. Say so.
+      const reason = error instanceof Error ? error.message : String(error);
+      skipped.push({
+        id: "rate-limit",
+        reason: `request ${String(i + 1)} of the burst failed (${reason}), so the result is unknown`,
+      });
       return;
     }
     if (status === 429) return;

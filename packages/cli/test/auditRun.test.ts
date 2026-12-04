@@ -46,7 +46,7 @@ describe("websec audit", () => {
         scripts: { start: "NODE_ENV=production node app.js" },
       }),
       ".gitignore": ".env\n",
-      "app.js": 'import { websec } from "websec-kit";\n',
+      "app.js": 'import { websec } from "websec-kit";\napp.use(websec());\n',
     });
 
   it("prints a grouped report with a score and a fix for every finding", async () => {

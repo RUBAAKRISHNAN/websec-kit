@@ -31,6 +31,7 @@ describe.skipIf(!existsSync(bin))("built websec executable", () => {
         scripts: { start: "NODE_ENV=production node app.js" },
       }),
       ".gitignore": ".env\n",
+      "app.js": 'const { websec } = require("websec-kit");\napp.use(websec());\n',
     });
     expect(websec("audit", "--dir", clean, "--json", "--fail-under", "90").status).toBe(0);
     const insecure = project({

@@ -1,9 +1,23 @@
 import { isCode, isCommentLine, lines, type ScanContext } from "../files";
 import { result, type CheckResult, type Finding } from "../types";
 
-/** eval(...), new Function(...), and setTimeout/setInterval with a string of code. */
-const DYNAMIC_CODE =
-  /(?<![\w$.])eval\s*\(|\bnew\s+Function\s*\(|\bset(?:Timeout|Interval)\s*\(\s*["'`]/;
+/**
+ * Code built from strings at runtime:
+ * - eval(...), including window./global./globalThis./self.eval(...);
+ * - new Function(...);
+ * - setTimeout/setInterval with a string of code;
+ * - node:vm: runInNewContext/runInThisContext/runInContext, new vm.Script
+ *   (vm is NOT a security sandbox, so it is as dangerous as eval).
+ */
+const DYNAMIC_CODE = new RegExp(
+  [
+    String.raw`(?:(?<![\w$.])|\b(?:window|global|globalThis|self)\.)eval\s*\(`,
+    String.raw`\bnew\s+Function\s*\(`,
+    String.raw`\bset(?:Timeout|Interval)\s*\(\s*["'\x60]`,
+    String.raw`\brunIn(?:New|This)?Context\s*\(`,
+    String.raw`\bnew\s+vm\.Script\s*\(`,
+  ].join("|"),
+);
 
 export function checkEval(ctx: ScanContext): CheckResult {
   const findings: Finding[] = [];

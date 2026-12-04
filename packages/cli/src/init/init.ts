@@ -1,7 +1,9 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import type { Deps } from "../deps";
+import { gitignoreCovers } from "../gitignore";
 import { VERSION } from "../version";
+import { createFile, fileState, replaceFile } from "./safeFs";
 import { detectProject, type PackageManager, type ProjectInfo } from "./detect";
 import {
   ENV_EXAMPLE,
@@ -34,9 +36,6 @@ function installCommand(pm: PackageManager): [string, string[]] {
       return [pm, ["add", "--exact", spec]];
   }
 }
-
-/** A .gitignore line that already keeps .env out of git. */
-const IGNORES_ENV = /^\s*(?:\/?\.env\*?|\*\.env|\/?\.env\/?)\s*$/m;
 
 /** `const app = express()` (any name, any of const/let/var), on its own line. */
 const APP_CREATION =
@@ -90,11 +89,16 @@ export async function runInit(options: InitOptions, deps: Deps): Promise<number>
   const results: string[] = [];
   const write = async (file: string, contents: string) => {
     const path = join(dir, file);
-    if (!existsSync(path)) {
-      writeFileSync(path, contents);
+    const state = fileState(path);
+    if (state === "missing") {
+      createFile(path, contents);
       results.push(`created  ${file}`);
+    } else if (state === "unsafe") {
+      results.push(
+        `kept     ${file} (it is a symlink or folder; websec never writes through those)`,
+      );
     } else if (!options.yes && (await deps.prompt(`${file} already exists. Overwrite it?`))) {
-      writeFileSync(path, contents);
+      replaceFile(path, contents);
       results.push(`replaced ${file}`);
     } else {
       results.push(`kept     ${file} (already exists)`);
@@ -120,15 +124,20 @@ async function ensureGitignore(
   results: string[],
 ): Promise<void> {
   const path = join(dir, ".gitignore");
-  if (!existsSync(path)) {
-    writeFileSync(path, GITIGNORE_ENTRY.trimStart());
+  const state = fileState(path);
+  if (state === "missing") {
+    createFile(path, GITIGNORE_ENTRY.trimStart());
     results.push("created  .gitignore (ignores .env)");
     return;
   }
+  if (state === "unsafe") {
+    results.push('kept     .gitignore (it is a symlink or folder). Make sure it ignores ".env".');
+    return;
+  }
   const current = readFileSync(path, "utf8");
-  if (IGNORES_ENV.test(current)) return;
+  if (gitignoreCovers(current, ".env")) return;
   if (!options.yes && (await deps.prompt('.gitignore does not ignore .env. Add ".env" to it?'))) {
-    writeFileSync(path, current + GITIGNORE_ENTRY);
+    replaceFile(path, current + GITIGNORE_ENTRY);
     results.push('updated  .gitignore (added ".env")');
   } else {
     results.push('kept     .gitignore. Add ".env" to .gitignore so secrets are never committed.');
@@ -165,7 +174,13 @@ async function addToApp(
   const configImport = importPath(info.entry ?? "index.js", configFile);
   const matches = [...source.matchAll(APP_CREATION)];
   const appMatch = matches.length === 1 ? matches[0] : undefined;
-  const lines = snippetLines(style, configImport, appMatch?.[2]);
+  // A CommonJS entry requiring an ES-module (or TS) config gets its default export.
+  const lines = snippetLines(
+    style,
+    configImport,
+    appMatch?.[2],
+    info.typescript || info.module === "esm",
+  );
 
   say("Add websec to your app (before your routes):");
   say();
@@ -205,6 +220,6 @@ async function addToApp(
   // Imports go at the top, after a shebang or "use strict" line if there is one.
   const head = /^(?:#!.*\n)?(?:(["'])use strict\1;?\n)?/.exec(updated)?.[0] ?? "";
   updated = `${head}${lines.imports.join("\n")}\n${updated.slice(head.length)}`;
-  writeFileSync(entryPath, updated);
+  replaceFile(entryPath, updated);
   say(`Updated ${info.entry}.`);
 }

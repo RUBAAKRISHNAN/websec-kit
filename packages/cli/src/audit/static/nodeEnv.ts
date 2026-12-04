@@ -16,7 +16,8 @@ export function checkNodeEnv(ctx: ScanContext): CheckResult {
     Object.values(ctx.packageJson?.scripts ?? {}).some((s) => SETS_PRODUCTION.test(s)) ||
     ctx.files.some(
       (f) =>
-        /(?:^|\/)(?:Dockerfile[\w.-]*|\.env\.example|docker-compose[\w.-]*\.ya?ml|ecosystem\.config\.[cm]?js)$/.test(
+        // Not .env.example: a template doesn't set anything where the app runs.
+        /(?:^|\/)(?:Dockerfile[\w.-]*|docker-compose[\w.-]*\.ya?ml|ecosystem\.config\.[cm]?js)$/.test(
           f.path,
         ) && SETS_PRODUCTION.test(f.text),
     );

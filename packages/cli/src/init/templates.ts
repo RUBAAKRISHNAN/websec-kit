@@ -252,14 +252,24 @@ export const GITIGNORE_ENTRY = "\n# Local secrets (added by websec init)\n.env\n
 export type ModuleStyle = "esm" | "cjs";
 
 /** The lines that wire websec into an app. */
-export function snippetLines(style: ModuleStyle, configImport: string, appName = "app") {
+/**
+ * The lines that wire websec into the app. `configIsEsm`: the generated
+ * config uses `export default` (ES-module or TS projects), so a CommonJS
+ * entry file must take `.default` from require().
+ */
+export function snippetLines(
+  style: ModuleStyle,
+  configImport: string,
+  appName = "app",
+  configIsEsm = false,
+) {
   return {
     imports:
       style === "esm"
         ? [`import { websec } from "websec-kit";`, `import securityConfig from "${configImport}";`]
         : [
             `const { websec } = require("websec-kit");`,
-            `const securityConfig = require("${configImport}");`,
+            `const securityConfig = require("${configImport}")${configIsEsm ? ".default" : ""};`,
           ],
     use: `${appName}.use(websec(securityConfig));`,
   };

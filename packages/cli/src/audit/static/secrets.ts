@@ -34,20 +34,44 @@ const SECRET_ASSIGNMENT =
 const PLACEHOLDER =
   /^(?:change[-_ ]?me|your[-_ ]|example|placeholder|dummy|test|xxx|\*{3}|<|todo)/i;
 
+/**
+ * `process.env.JWT_SECRET || "fallback-value"`: the fallback IS a hardcoded
+ * secret, used whenever the variable is missing.
+ */
+const ENV_FALLBACK = /process\.env\b[^\n]*?(?:\|\||\?\?)\s*(["'`])([^"'`\n]{12,})\1/;
+const SECRET_NAME = /secret|password|passwd|api[_-]?key|token/i;
+
+/** Placeholders, interpolations, prose (spaces) and URLs are not secrets. */
 function looksReal(value: string): boolean {
-  return !value.includes("${") && !PLACEHOLDER.test(value);
+  return (
+    !value.includes("${") &&
+    !PLACEHOLDER.test(value) &&
+    !/\s/.test(value) &&
+    !/^[a-z][a-z+.-]*:\/\//i.test(value)
+  );
 }
 
-/** Secrets in .env files are expected; that's what checkEnvFiles is about. */
-const scanned = (path: string): boolean =>
-  !/(?:^|\/)\.env(?:\.[\w-]+)?$/.test(path) && !/(?:^|\/)Dockerfile/.test(path);
+/** Real .env files hold secrets by design; checkEnvFiles is about those. */
+const isRealEnvFile = (path: string): boolean =>
+  /(?:^|\/)\.env(?:\.[\w-]+)?$/.test(path) && !/\.(?:example|sample|template|dist)$/.test(path);
+/**
+ * Dockerfiles and .env templates are full of NAME=value lines that are
+ * usually placeholders, so only exact key formats count there.
+ */
+const knownFormatsOnly = (path: string): boolean =>
+  /(?:^|\/)Dockerfile/.test(path) || /(?:^|\/)\.env\.[\w-]+$/.test(path);
 
 export function checkSecrets(ctx: ScanContext): CheckResult {
   const findings: Finding[] = [];
-  for (const { path, line, text } of lines(ctx, scanned)) {
-    if (isCommentLine(text) || /process\.env/.test(text)) continue;
+  for (const { path, line, text } of lines(ctx, (p) => !isRealEnvFile(p))) {
+    if (isCommentLine(text)) continue;
+    // Key formats are checked on every line, process.env lines included.
     const known = KNOWN_FORMATS.find((p) => p.regex.test(text));
-    const assigned = SECRET_ASSIGNMENT.exec(text);
+    let assigned: RegExpExecArray | null = null;
+    if (!knownFormatsOnly(path)) {
+      if (!/process\.env/.test(text)) assigned = SECRET_ASSIGNMENT.exec(text);
+      else if (SECRET_NAME.test(text)) assigned = ENV_FALLBACK.exec(text);
+    }
     const kind =
       known !== undefined
         ? { kind: known.kind, severity: known.severity }
