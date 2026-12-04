@@ -146,7 +146,7 @@ not on GitHub yet; this is based on how npm installs git dependencies).
 
 1. **npm (after the first release).** `npm install websec-kit`, with
    provenance showing which commit and workflow built it
-   ([releasing](./releasing.md)).
+   ([release checklist](./release-checklist.md)).
 2. **The tarballs from this guide**, for your own machine.
 3. **Tarballs attached to a GitHub release**: anyone can then run
    `npm install https://github.com/OWNER/REPO/releases/download/v0.1.0/websec-kit-0.1.0.tgz`
