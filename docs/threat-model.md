@@ -110,9 +110,6 @@ Partial, by design:
 - **Rate limits are per IP.** Attackers with many IPs can stay under them.
 - **Logs** redact the configured paths only; anything logged under another
   name is written as-is.
-- **Some config switches have no effect yet:** `cookies.enabled` and
-  `access.enabled` are accepted but ignored, and `validation.enabled` is
-  ignored on purpose (see the README configuration reference).
 
 ## The kit's own supply chain
 

@@ -107,7 +107,6 @@ export const defaults: WebsecConfig = deepFreeze<WebsecConfig>({
   },
 
   cookies: {
-    enabled: true,
     // JavaScript can't read the cookie, so XSS can't steal it.
     httpOnly: true,
     // HTTPS-only in production; relaxed on plain-http localhost in development.
@@ -145,7 +144,6 @@ export const defaults: WebsecConfig = deepFreeze<WebsecConfig>({
   },
 
   validation: {
-    enabled: true,
     // Unknown fields are dropped so they can't reach the database (mass assignment).
     stripUnknown: true,
     // 400 responses say which field was wrong; this reveals only the schema the client already sends.
@@ -190,7 +188,6 @@ export const defaults: WebsecConfig = deepFreeze<WebsecConfig>({
   },
 
   access: {
-    enabled: true,
     // Honest "not found"; switch to 403 to hide which ids exist.
     missingResourceStatus: 404,
   },

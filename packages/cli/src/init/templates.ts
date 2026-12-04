@@ -106,7 +106,6 @@ const BODY = `{
   },
 
   cookies: {
-    enabled: true,
     // JavaScript can't read the cookie, so XSS can't steal it.
     httpOnly: true,
     // HTTPS-only in production; relaxed on plain-http localhost in development.
@@ -144,7 +143,6 @@ const BODY = `{
   },
 
   validation: {
-    enabled: true,
     // Unknown fields are dropped so they can't reach the database.
     stripUnknown: true,
     exposeIssues: true,
@@ -184,7 +182,6 @@ const BODY = `{
   },
 
   access: {
-    enabled: true,
     // Switch to 403 to hide which ids exist.
     missingResourceStatus: 404,
   },

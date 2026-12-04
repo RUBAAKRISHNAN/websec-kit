@@ -12,16 +12,15 @@ describe("defaults", () => {
     expect(Object.isFrozen(defaults.headers.contentSecurityPolicy.directives)).toBe(true);
   });
 
-  it("turn every section on", () => {
+  // (cookies, validation and access have no switch: they always apply.)
+  it("turn every section with a switch on", () => {
     const sections = [
       defaults.headers,
       defaults.cors,
       defaults.rateLimit,
       defaults.bodyLimit,
-      defaults.cookies,
       defaults.csrf,
       defaults.sanitize,
-      defaults.validation,
       defaults.logging,
       defaults.env,
     ];

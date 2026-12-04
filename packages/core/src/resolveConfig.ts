@@ -3,7 +3,7 @@ import { inspect } from "node:util";
 import * as z from "zod";
 import { defaults } from "./defaults";
 import { formatPath, WebsecConfigError, type ConfigIssue } from "./errors";
-import { deepFreeze, deepMerge } from "./merge";
+import { deepFreeze, deepMerge, isPlainObject } from "./merge";
 import { websecConfigSchema } from "./schema";
 import type {
   CookiesConfig,
@@ -41,6 +41,10 @@ export function resolveConfig(
 
   // 1. Merge (throws on prototype-pollution keys, cycles and over-deep input).
   const merged = deepMerge(defaults, userConfig);
+
+  // Options removed in 0.1.0 get their own message instead of "unrecognized key".
+  const removed = removedOptions(merged);
+  if (removed.length > 0) throw new WebsecConfigError(removed);
 
   // 2. Validate.
   // reportInput: keep the offending value on each issue so the message can
@@ -181,6 +185,30 @@ function withHiddenSecrets<T extends object>(
   // defineProperty can't express the new property in its return type, so we
   // state it here; the line above is what makes it true.
   return target as T & { readonly secrets: Readonly<Record<string, string>> };
+}
+
+// ---- Removed options ----------------------------------------------------
+
+/**
+ * Options that were accepted but never did anything. They were removed so
+ * that no setting can look like it switched a protection off when it didn't.
+ */
+const REMOVED_OPTIONS = [
+  ["cookies", "enabled"],
+  ["access", "enabled"],
+  ["validation", "enabled"],
+] as const;
+
+/** One issue for every removed option present in the (merged) config. */
+function removedOptions(merged: unknown): ConfigIssue[] {
+  if (!isPlainObject(merged)) return [];
+  return REMOVED_OPTIONS.filter(([section, key]) => {
+    const value = merged[section];
+    return isPlainObject(value) && Object.hasOwn(value, key);
+  }).map(([section, key]) => ({
+    path: `${section}.${key}`,
+    message: "was removed in 0.1.0: it never switched anything off. Remove it from your config.",
+  }));
 }
 
 // ---- Cookies ------------------------------------------------------------

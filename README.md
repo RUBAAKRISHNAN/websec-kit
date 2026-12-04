@@ -193,7 +193,9 @@ you a helper you must use.
 Pass any subset to `websec(config)`; everything left out keeps its secure
 default. The config is checked at startup: an unknown key (for example a
 typo) or an unsafe value throws a clear error. Turning a protection off
-needs an explicit `enabled: false`. The defaults and the reason for each are
+needs an explicit `enabled: false`. (`cookies.enabled`, `access.enabled` and
+`validation.enabled` were removed in 0.1.0 because they never switched
+anything off; passing one is now an error.) The defaults and the reason for each are
 in [`packages/core/src/defaults.ts`](./packages/core/src/defaults.ts).
 
 **Strict mode.** Production rules apply unless `NODE_ENV` is exactly
@@ -272,16 +274,15 @@ such as `staging` count as production. In production every name in
 
 ### `cookies` (used by `secureCookie()`; the CSRF cookies use only `sameSite`, `secure` and the prefix)
 
-| Option               | Default   | Meaning                                                                            |
-| -------------------- | --------- | ---------------------------------------------------------------------------------- |
-| `cookies.enabled`    | `true`    | Accepted but currently has no effect: `secureCookie()` always applies these rules. |
-| `cookies.httpOnly`   | `true`    | JavaScript can't read the cookie.                                                  |
-| `cookies.secure`     | `"auto"`  | `"auto"`: HTTPS-only in production, not in development.                            |
-| `cookies.sameSite`   | `"lax"`   | `"lax"`, `"strict"` or `"none"` (`"none"` requires secure).                        |
-| `cookies.hostPrefix` | `true`    | Use the `__Host-` name prefix when the rules allow it.                             |
-| `cookies.path`       | `"/"`     | Cookie path.                                                                       |
-| `cookies.domain`     | none      | Cookie domain (disables `__Host-`).                                                |
-| `cookies.maxAge`     | `7200000` | Two hours, in milliseconds.                                                        |
+| Option               | Default   | Meaning                                                     |
+| -------------------- | --------- | ----------------------------------------------------------- |
+| `cookies.httpOnly`   | `true`    | JavaScript can't read the cookie.                           |
+| `cookies.secure`     | `"auto"`  | `"auto"`: HTTPS-only in production, not in development.     |
+| `cookies.sameSite`   | `"lax"`   | `"lax"`, `"strict"` or `"none"` (`"none"` requires secure). |
+| `cookies.hostPrefix` | `true`    | Use the `__Host-` name prefix when the rules allow it.      |
+| `cookies.path`       | `"/"`     | Cookie path.                                                |
+| `cookies.domain`     | none      | Cookie domain (disables `__Host-`).                         |
+| `cookies.maxAge`     | `7200000` | Two hours, in milliseconds.                                 |
 
 ### `csrf` (csrf-csrf)
 
@@ -307,11 +308,10 @@ such as `staging` count as production. In production every name in
 
 ### `validation` (used by `validate()`)
 
-| Option                    | Default | Meaning                                                                                                     |
-| ------------------------- | ------- | ----------------------------------------------------------------------------------------------------------- |
-| `validation.enabled`      | `true`  | Accepted but ignored on purpose: a `validate()` you add always runs (skipping it silently would be unsafe). |
-| `validation.stripUnknown` | `true`  | `false` makes websec reject unknown top-level keys.                                                         |
-| `validation.exposeIssues` | `true`  | 400 responses say which field was wrong.                                                                    |
+| Option                    | Default | Meaning                                             |
+| ------------------------- | ------- | --------------------------------------------------- |
+| `validation.stripUnknown` | `true`  | `false` makes websec reject unknown top-level keys. |
+| `validation.exposeIssues` | `true`  | 400 responses say which field was wrong.            |
 
 ### `logging` (pino)
 
@@ -333,7 +333,6 @@ such as `staging` count as production. In production every name in
 | `env.enabled`                  | `true`                                  | Check secrets at startup.                                                                            |
 | `env.requiredSecrets`          | `SESSION_SECRET CSRF_SECRET JWT_SECRET` | Environment variables that must be set in production.                                                |
 | `env.minSecretLength`          | `32`                                    | Shortest accepted secret.                                                                            |
-| `access.enabled`               | `true`                                  | Accepted but currently has no effect: `requireAuth()` / `requireOwner()` always check.               |
 | `access.missingResourceStatus` | `404`                                   | `403` hides which ids exist.                                                                         |
 | `passwords.memoryCost`         | `19456`                                 | argon2id memory in KiB (OWASP minimum, enforced).                                                    |
 | `passwords.timeCost`           | `2`                                     | Iterations (minimum 2).                                                                              |

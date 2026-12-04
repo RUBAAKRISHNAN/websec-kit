@@ -238,7 +238,6 @@ const bodyLimitSchema = z.strictObject({ enabled, json: bodySize, urlencoded: bo
 
 const cookiesSchema = z
   .strictObject({
-    enabled,
     httpOnly: z.boolean(),
     // "auto" = true in production, false in development (see resolveConfig).
     secure: z.union([z.boolean(), z.literal("auto")]),
@@ -318,7 +317,6 @@ const sanitizeSchema = z.strictObject({
 // ---- validation ---------------------------------------------------------
 
 const validationSchema = z.strictObject({
-  enabled,
   stripUnknown: z.boolean(),
   exposeIssues: z.boolean(),
 });
@@ -390,7 +388,6 @@ const envSchema = z.strictObject({
 // ---- access (requireOwner) ---------------------------------------------
 
 const accessSchema = z.strictObject({
-  enabled,
   // What a request for a resource that does not exist gets. 404 is honest;
   // 403 hides whether an id exists at all (stops id enumeration).
   missingResourceStatus: z.union([z.literal(404), z.literal(403)]),
