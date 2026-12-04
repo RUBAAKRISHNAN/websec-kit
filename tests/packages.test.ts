@@ -185,8 +185,22 @@ describe.each(PACKAGES)("$name tarball", ({ dir, name }) => {
     // The CLI's documented fallback when %SystemRoot% is unset (deps.ts):
     // a Windows default, not a path from this machine.
     const allowed = new Set(["C:\\\\Windows"]);
+    // Shared CI and container accounts ("runner" on GitHub Actions) are
+    // ordinary English words that the docs use; they identify nobody, so the
+    // user-name check is skipped for them (the home-folder check still runs).
+    const genericAccounts = new Set([
+      "runner",
+      "root",
+      "node",
+      "user",
+      "admin",
+      "ubuntu",
+      "vscode",
+    ]);
     const userWord =
-      user.length >= 3 ? new RegExp(`\\b${user.replace(/\W/g, "\\$&")}\\b`, "i") : null;
+      user.length >= 3 && !genericAccounts.has(user.toLowerCase())
+        ? new RegExp(`\\b${user.replace(/\W/g, "\\$&")}\\b`, "i")
+        : null;
     const leaks: string[] = [];
     for (const [path, data] of get().files) {
       const text = data.toString("utf8");
