@@ -1,6 +1,14 @@
-// Placeholder CLI entry point. `init` and `audit` are added in Phase 4.
-export const VERSION = "0.0.0";
+import { runCli } from "./cli";
+import { realDeps } from "./deps";
 
-export function main(): void {
-  console.log(`websec ${VERSION}: commands arrive in a later phase.`);
-}
+// The `websec` executable: real stdin/stdout, real programs, real network.
+runCli(process.argv.slice(2), realDeps()).then(
+  (code) => {
+    process.exitCode = code;
+  },
+  (error: unknown) => {
+    // A bug, not a user mistake: show the details.
+    console.error(error);
+    process.exitCode = 2;
+  },
+);

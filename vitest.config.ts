@@ -8,6 +8,7 @@ export default defineConfig({
     // Test workspace packages against their source, not a stale build.
     alias: {
       "@websec-kit/core": fileURLToPath(new URL("./packages/core/src/index.ts", import.meta.url)),
+      "websec-kit": fileURLToPath(new URL("./packages/express/src/index.ts", import.meta.url)),
     },
   },
   test: {
@@ -18,12 +19,16 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["packages/*/src/**/*.ts"],
+      // The CLI's executable entry only wires real stdin/stdout into runCli();
+      // it is exercised by packages/cli/test/built.test.ts in a child process.
+      exclude: ["packages/cli/src/index.ts"],
       reporter: ["text", "html"],
       thresholds: {
         // Phase 1 target: the config layer must be thoroughly tested.
         "packages/core/src/**": { lines: 90, functions: 90, branches: 90, statements: 90 },
         "packages/express/src/**": { lines: 90, functions: 90, branches: 90, statements: 90 },
         "packages/frontend/src/**": { lines: 90, functions: 90, branches: 90, statements: 90 },
+        "packages/cli/src/**": { lines: 90, functions: 90, branches: 90, statements: 90 },
       },
     },
   },
