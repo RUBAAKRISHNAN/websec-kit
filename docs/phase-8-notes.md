@@ -130,3 +130,8 @@ more). The reviewer's must-fix items, all fixed test-first:
 - Node on this machine is 22.17.0, below the packages' own engines range
   (`^22.22.2 || >=24.15.0`); everything still ran and passed here.
   Upgrading Node is step 1 of the release checklist.
+  **Resolved after the phase:** Node 24.22.3 (npm 11.19.1) installed with
+  winget (`OpenJS.NodeJS.24`, replacing 22.17.0); on it `npm ci`,
+  `npm run check` (1214 passed), attacks (195), `npm audit` (0) and
+  `verify:install` (12/12) all pass. Node 24 matches the CI and release
+  workflows.
