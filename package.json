@@ -22,7 +22,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run packages",
+    "test": "vitest run packages tests/workflows",
     "test:watch": "vitest",
     "check": "npm run build && npm run lint && npm run typecheck && npm run test",
     "test:coverage": "vitest run packages --coverage",
