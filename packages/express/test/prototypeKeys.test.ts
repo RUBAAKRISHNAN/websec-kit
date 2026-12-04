@@ -17,6 +17,7 @@ describe.each(expressVersions)("prototype-pollution keys (%s)", (name, createApp
       a.post("/echo", (req, res) => res.json({ keys: Object.keys(req.body as object) }));
       a.get("/echo", (req, res) => res.json({ keys: Object.keys(req.query) }));
       a.get("/items/:id", sec.guardParams(), (req, res) => res.json({ id: req.params["id"] }));
+      a.get("/pair/:a/:b", sec.guardParams(), (req, res) => res.json(req.params));
       // A route that parses its own body: the global steps never see it.
       a.post(
         "/custom",
@@ -60,6 +61,12 @@ describe.each(expressVersions)("prototype-pollution keys (%s)", (name, createApp
     '{"constructor[prototype][admin]":"1"}',
     '{"__proto__[admin]":"1"}',
     '{"a.__proto__.admin":"1"}',
+    // Quoted bracket segments, as lodash-style path parsers read them.
+    '{"a[\\"__proto__\\"][admin]":"1"}',
+    "{\"a['constructor']['prototype'][admin]\":\"1\"}",
+    // A path split across nesting levels.
+    '{"a.constructor":{"prototype":{"admin":true}}}',
+    '{"constructor":{"prototype.admin":true}}',
   ])("blocks the flat key path %s (even with NoSQL checks off)", async (json) => {
     const { app } = build({ sanitize: { noSqlKeys: { enabled: false } } });
     const res = await postJson(app, "/echo", json);
@@ -108,6 +115,13 @@ describe.each(expressVersions)("prototype-pollution keys (%s)", (name, createApp
     const res = await request(app).get("/items/__proto__");
     expect(codeOf(res)).toBe("PROTOTYPE_KEY_BLOCKED");
     expect((await request(app).get("/items/constructor")).status).toBe(200);
+  });
+
+  it("guardParams refuses constructor + prototype split across two params", async () => {
+    const { app } = build();
+    const res = await request(app).get("/pair/constructor/prototype");
+    expect(codeOf(res)).toBe("PROTOTYPE_KEY_BLOCKED");
+    expect((await request(app).get("/pair/prototype/constructor")).status).toBe(200);
   });
 
   it("guardBody checks bodies a route parses itself", async () => {

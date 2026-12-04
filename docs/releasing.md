@@ -63,8 +63,11 @@ started on a `v*` tag, and still needs the environment approval.
    - publish 0.1.0 of each package once by hand, with 2FA, from a clean
      checkout of the tag: run `npm ci` and `npm run build`, then for core,
      frontend, express and cli in that order:
-     `npm publish --access public --workspace packages/<pkg>`.
-     This first version has no provenance; or
+     `npm publish --access public --provenance=false --workspace packages/<pkg>`.
+     `--provenance=false` is needed because `publishConfig` asks for
+     provenance, which only a CI provider (GitHub Actions OIDC) can create;
+     without it the publish fails on your machine. This first version has
+     no provenance; or
    - use a short-lived granular access token (publish only, these four
      packages, 7-day expiry) for that one release, then delete it. The
      workflow would need a small change for this; it currently has no token.

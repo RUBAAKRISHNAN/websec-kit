@@ -43,32 +43,69 @@ export function isDangerousKey(key: string): boolean {
 }
 
 /**
- * Prototype-pollution keys. The rule:
- * 1. an own key "__proto__", at any depth;
- * 2. an own key "constructor" whose value is an object or array with an own
- *    key "prototype" (the constructor.prototype path);
- * 3. a flat key whose path segments (split on ".", "[" and "]") contain
- *    "__proto__", or "constructor" directly followed by "prototype", e.g.
- *    "__proto__[x]" or "constructor[prototype][x]" (parsers that don't nest
- *    keys, like Express 5's default query parser, leave these flat).
+ * Prototype-pollution keys. A request is refused when the PATH to any value
+ * (the parent keys plus the key itself, each split into segments on ".",
+ * "[" and "]") contains "__proto__", or "constructor" directly followed by
+ * "prototype". So all of these are caught:
+ * - an own key "__proto__" at any depth (also inside arrays);
+ * - {"constructor": {"prototype": ...}};
+ * - flat keys that parsers or path helpers expand later: "__proto__[x]",
+ *   "constructor[prototype][x]", "a.__proto__", "a['__proto__']" (quotes
+ *   around a segment are ignored, as lodash-style path parsers read them);
+ * - a path split across levels: {"a.constructor": {"prototype": ...}} or
+ *   {"constructor": {"prototype.x": ...}}.
  * "constructor" or "prototype" on their own are ordinary names and allowed.
  */
-export function isPrototypePath(key: string): boolean {
-  const segments = key.split(/[.[\]]/).filter((s) => s !== "");
+export function pathSegments(key: string): string[] {
+  return key
+    .split(/[.[\]]/)
+    .map((segment) => segment.trim().replace(/^(["'])(.*)\1$/, "$2"))
+    .filter((segment) => segment !== "");
+}
+
+/** True if the segments contain "__proto__", or "constructor" then "prototype". */
+function isPrototypeSegments(segments: readonly string[]): boolean {
   return segments.some(
     (segment, i) =>
       segment === "__proto__" || (segment === "constructor" && segments[i + 1] === "prototype"),
   );
 }
 
-/** True if the tree (body or query) holds a prototype-pollution key; own keys only. */
+/** True if this one key (a flat path such as "a[__proto__]") is a prototype path. */
+export function isPrototypePath(key: string): boolean {
+  return isPrototypeSegments(pathSegments(key));
+}
+
+/**
+ * True if the tree (body or query) holds a prototype-pollution path; own
+ * keys only. Like walk() (iterative, cycle-safe, MAX_DEPTH), but each entry
+ * carries the segments of its parent keys, so a path split across nesting
+ * levels is seen whole. Only the last segment of the parent path matters
+ * for "constructor" + "prototype", so only that one is carried along.
+ */
 export function hasPrototypeKey(root: unknown): boolean {
-  return walk(root, (container, key) => {
-    if (isPrototypePath(key)) return true;
-    if (key !== "constructor") return false;
-    const value = container[key];
-    return typeof value === "object" && value !== null && Object.hasOwn(value, "prototype");
-  });
+  const seen = new WeakSet();
+  const stack: { value: unknown; depth: number; last: string | undefined }[] = [
+    { value: root, depth: 0, last: undefined },
+  ];
+  while (stack.length > 0) {
+    const { value, depth, last } = stack.pop() as (typeof stack)[number];
+    if (typeof value !== "object" || value === null || seen.has(value)) continue;
+    if (depth > MAX_DEPTH) throw new WalkLimitError("Body is nested too deeply to inspect.");
+    seen.add(value);
+    const isArray = Array.isArray(value);
+    const container = value as Record<string, unknown>;
+    for (const key of Object.keys(container)) {
+      // Array indices are not property names a merge would follow by name:
+      // the parent's last segment is kept, so ["constructor"][0]["prototype"]
+      // stays an ordinary path (as before).
+      const own = isArray ? [] : pathSegments(key);
+      const segments = last === undefined ? own : [last, ...own];
+      if (isPrototypeSegments(segments)) return true;
+      stack.push({ value: container[key], depth: depth + 1, last: isArray ? last : own.at(-1) });
+    }
+  }
+  return false;
 }
 
 /**
@@ -230,6 +267,14 @@ export function createGuardParams(ctx: WebsecContext): RequestHandler {
   const protoOn = ctx.config.sanitize.enabled && ctx.config.sanitize.prototypeKeys.enabled;
   return function guardParams(req, res, next) {
     const params = req.params as Record<string, string | string[] | undefined>;
+    // Params used together as a path (obj[a][b]): "/:a/:b" with
+    // "constructor" and "prototype" must be refused too, not only each alone.
+    const all = Object.values(params).flatMap((v) => (v === undefined ? [] : v));
+    if (protoOn && isPrototypeSegments(all.flatMap(pathSegments))) {
+      logBlocked(ctx, req, "PROTOTYPE_KEY_BLOCKED", { param: Object.keys(params).join(",") });
+      sendError(req, res, 400, "PROTOTYPE_KEY_BLOCKED", "Request contains a forbidden value.");
+      return;
+    }
     for (const [key, raw] of Object.entries(params)) {
       if (raw === undefined) continue;
       // Express 5 wildcard params ("/files/*path") are arrays of segments.

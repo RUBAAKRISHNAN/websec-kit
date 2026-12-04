@@ -109,6 +109,22 @@ repository root (the private workspace root), its docs (npm 10.9.2) offer
 no subfolder option, and `dist/` isn't committed. Recommended: npm with
 provenance after the first release; until then the local tarballs.
 
+## Review findings (fixed)
+
+One reviewer subagent and `/security-review` (nothing at confidence 8 or
+more). The reviewer's must-fix items, all fixed test-first:
+
+- Quoted bracket segments (`a["__proto__"][x]`, `a['constructor']['prototype']`)
+  passed the prototype-key check; quotes around a segment are now ignored.
+- A `constructor` + `prototype` path split across nesting levels
+  (`{"a.constructor": {"prototype": ...}}`, `{"constructor": {"prototype.x": 1}}`)
+  or across two route params (`/:a/:b`) passed; the check now carries the
+  parent key's last segment, and `guardParams()` also checks all params in
+  order.
+- `publishConfig.provenance: true` makes the documented manual first
+  publish fail on a local machine; the manual command now passes
+  `--provenance=false` (releasing.md, release-checklist.md).
+
 ## Out of order or not done
 
 - Node on this machine is 22.17.0, below the packages' own engines range

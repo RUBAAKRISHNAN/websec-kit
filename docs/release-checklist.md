@@ -14,10 +14,10 @@ the ordered list for going from "local repository" to "0.1.0 on npm".
       to an existing one; a 404 doesn't prove the `@websec-kit` scope (npm
       org) is free. Check again right before step 7:
       `powershell
-    npm view websec-kit name
-    npm view websec name
-    npm view @websec-kit/core name
-    `
+  npm view websec-kit name
+  npm view websec name
+  npm view @websec-kit/core name
+  `
       If one is taken, stop and choose new names (see
       [phase-8-notes.md](./phase-8-notes.md#names)) before anything else.
 - [ ] **Node in the engines range.** The packages declare
@@ -104,7 +104,10 @@ Read the generated `CHANGELOG.md` files before committing.
 npm trusted publishing is set per package, so each package must exist
 first. Follow [releasing.md](./releasing.md#one-time-setup-by-hand),
 option 1 (recommended): publish 0.1.0 by hand, with 2FA, from a clean
-checkout of the release commit, in the order core, frontend, express, cli.
+checkout of the release commit, in the order core, frontend, express, cli,
+with `--provenance=false` (provenance can only be made in CI; the
+packages' `publishConfig` asks for it, so a local publish fails without
+this flag).
 Then, on npmjs.com, for each package:
 
 - [ ] Settings → Trusted Publisher → GitHub Actions: your user and
