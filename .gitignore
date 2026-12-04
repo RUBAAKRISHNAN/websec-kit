@@ -22,3 +22,6 @@ Thumbs.db
 !.vscode/extensions.json
 .idea/
 packages/*/test/.readme-*/
+
+# Tarballs written by npm run pack:all (never committed)
+release-tarballs/
