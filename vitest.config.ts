@@ -1,8 +1,11 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
-// One test run for the whole monorepo: package unit tests, integration
-// tests and (later) the attack simulations in tests/.
+// One config for the whole monorepo. `npm test` runs the package tests
+// (packages/); `npm run test:attacks` runs tests/ (attack simulations
+// against the demo apps, plus their safety and packaging checks). They are
+// separate because the attack suite would push `npm run check` well past a
+// minute and make the two compete for CPU.
 export default defineConfig({
   resolve: {
     // Test workspace packages against their source, not a stale build.
@@ -17,6 +20,8 @@ export default defineConfig({
   test: {
     // argon2 hashing and 100-request loops need more than the 5s default.
     testTimeout: 30_000,
+    // The attack tests start the demo apps (argon2-hashed seed users) in hooks.
+    hookTimeout: 30_000,
     include: ["packages/*/test/**/*.test.ts", "tests/**/*.test.ts"],
     environment: "node",
     coverage: {
