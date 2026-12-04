@@ -2,6 +2,21 @@
   "name": "protected-app",
   "version": "0.0.0",
   "private": true,
-  "description": "websec-kit demo app (built in Phase 5).",
-  "type": "module"
+  "description": "websec-kit demo app: the vulnerable app's routes, written safely with websec-kit. Not published.",
+  "type": "module",
+  "exports": {
+    ".": "./src/app.js",
+    "./start": "./src/start.js"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "demo": "node src/server.js --demo"
+  },
+  "dependencies": {
+    "@websec-kit/frontend": "0.0.0",
+    "express": "5.3.0",
+    "websec-demo-shared": "0.0.0",
+    "websec-kit": "0.0.0",
+    "zod": "4.6.7"
+  }
 }

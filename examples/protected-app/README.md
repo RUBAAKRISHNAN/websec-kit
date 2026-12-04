@@ -1,3 +1,64 @@
 # protected-app
 
-Built in Phase 5.
+The same routes as [`vulnerable-app`](../vulnerable-app), written the way
+the [websec-kit README](../../packages/express/README.md) teaches. The
+attack tests in [`tests/attacks`](../../tests/attacks) run every attack
+against both apps: each attack must succeed on the vulnerable app and fail
+here.
+
+## Run it
+
+```sh
+npm run build                                # once, for the workspace packages
+npm run demo --workspace protected-app       # local demo on http://127.0.0.1:3002
+```
+
+`demo` runs in development mode so it needs no secrets. To run it the way
+it would run in production (strict mode), set these, then `npm start
+--workspace protected-app`:
+
+| Variable         | Value                                   |
+| ---------------- | --------------------------------------- |
+| `NODE_ENV`       | `production`                            |
+| `SESSION_SECRET` | 32+ random characters                   |
+| `CSRF_SECRET`    | 32+ random characters (a different one) |
+| `JWT_SECRET`     | 32+ random characters (a different one) |
+
+Generate each secret with:
+
+```sh
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+```
+
+The attack tests run it in strict mode with fresh random test secrets.
+Node prints an `ExperimentalWarning` for `node:sqlite`; that is expected.
+
+## What protects each route
+
+| Attack                     | What stops it here                                                                                                                 |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| SQL injection              | **Parameterized queries.** websec-kit's validation and logging are only a second layer: they don't make string-built SQL safe.     |
+| NoSQL operator injection   | websec blocks `$` keys before any route (`400 NOSQL_KEY_BLOCKED`, logged); the schema only accepts strings.                        |
+| Password guessing          | `security.authLimiter()`: 5 attempts per 15 minutes per IP, then `429`. `X-Forwarded-For` is ignored (`trustProxy: false`).        |
+| Weak password storage      | `hashPassword()` / `verifyPassword()` (argon2id, random salt).                                                                     |
+| Session theft or guessing  | A random 32-byte server-side session id in a `secureCookie()` (HttpOnly, Secure, SameSite, `__Host-`); a new id at login.          |
+| Stored and reflected XSS   | websec cleans HTML in input; comments are rendered with `sanitizeHtml()` from `@websec-kit/frontend`; names are escaped.           |
+| CSRF                       | websec's CSRF check on every POST; tokens are bound to the session. The page gets a token from `/csrf-token` (`public/client.js`). |
+| IDOR                       | `security.requireOwner()` on `/notes/:id`.                                                                                         |
+| Error details, fingerprint | `security.errorHandler()` (generic JSON errors); no `X-Powered-By`; security headers on every response, 404s included.             |
+| CORS                       | No origins are allowed until you list them (`cors.origins`).                                                                       |
+| Oversized bodies           | 100 kB body limit (`413`).                                                                                                         |
+
+## What the kit does NOT do for you
+
+`tests/attacks/limits.test.ts` documents two mistakes websec-kit cannot
+catch. It turns on two test-only routes (`createApp({ limitsDemo: true })`,
+never on by default):
+
+- A route that forgets `requireOwner()` still lets any logged-in user read
+  any note. The kit can't know who owns your data.
+- A route that builds SQL by concatenation is still injectable, even with
+  validated input: `' UNION SELECT ...` is a perfectly valid short string.
+
+So: always use parameterized queries, and check ownership on every route
+that reads or changes someone's data.

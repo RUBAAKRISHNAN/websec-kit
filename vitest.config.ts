@@ -9,6 +9,9 @@ export default defineConfig({
     alias: {
       "@websec-kit/core": fileURLToPath(new URL("./packages/core/src/index.ts", import.meta.url)),
       "websec-kit": fileURLToPath(new URL("./packages/express/src/index.ts", import.meta.url)),
+      "@websec-kit/frontend": fileURLToPath(
+        new URL("./packages/frontend/src/index.ts", import.meta.url),
+      ),
     },
   },
   test: {
