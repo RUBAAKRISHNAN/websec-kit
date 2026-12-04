@@ -1,6 +1,6 @@
 # @websec-kit/core
 
-The configuration layer of [websec-kit](https://github.com/OWNER/REPO#readme):
+The configuration layer of [websec-kit](https://github.com/RUBAAKRISHNAN/websec-kit#readme):
 the config schema (zod), the secure defaults, the merge rules and
 `resolveConfig()`, which checks a config and its secrets at startup.
 
@@ -40,7 +40,7 @@ The result is deep-frozen, and secrets print as `[REDACTED]`.
 | `WebsecUserConfig`, `ResolvedWebsecConfig` | TypeScript types for your config and the resolved one.                 |
 
 Every option is described in the
-[configuration reference](https://github.com/OWNER/REPO#configuration-reference).
+[configuration reference](https://github.com/RUBAAKRISHNAN/websec-kit#configuration-reference).
 
 ## Requirements
 

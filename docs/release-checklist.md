@@ -14,10 +14,10 @@ the ordered list for going from "local repository" to "0.1.0 on npm".
       to an existing one; a 404 doesn't prove the `@websec-kit` scope (npm
       org) is free. Check again right before step 7:
       `powershell
-  npm view websec-kit name
-  npm view websec name
-  npm view @websec-kit/core name
-  `
+npm view websec-kit name
+npm view websec name
+npm view @websec-kit/core name
+`
       If one is taken, stop and choose new names (see
       [phase-8-notes.md](./phase-8-notes.md#names)) before anything else.
 - [ ] **Node in the engines range.** The packages declare
@@ -39,33 +39,21 @@ npm run demo:results
 `demo:results` regenerates the before/after table; commit it if it
 changed.
 
-## 2. Replace the placeholders
+## 2. Placeholders (done)
 
-Replace `OWNER/REPO` with your GitHub `user/repository` and `@OWNER` with
-your GitHub user (or team) in every file below (list from
-`git grep -l "OWNER/REPO"` and `.github/CODEOWNERS` on 2026-12-04):
-
-| File                                                                                                                         | What                                           |
-| ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `.github/CODEOWNERS`                                                                                                         | `@OWNER` (4 lines)                             |
-| `.github/ISSUE_TEMPLATE/config.yml`                                                                                          | security-advisory link                         |
-| `README.md`                                                                                                                  | CI badge and links                             |
-| `docs/ci-security.md`                                                                                                        | the setup steps that mention the placeholders  |
-| `docs/releasing.md`                                                                                                          | the note about `check-release.mjs`             |
-| `docs/use-in-your-own-project.md`                                                                                            | the GitHub release download URL                |
-| `packages/core/package.json`, `packages/express/package.json`, `packages/frontend/package.json`, `packages/cli/package.json` | `repository.url`, `bugs.url`, `homepage`       |
-| `packages/core/README.md`, `packages/express/README.md`, `packages/frontend/README.md`, `packages/cli/README.md`             | links to the project README                    |
-| `tests/packages.test.ts`                                                                                                     | the `PLACEHOLDER` constant (the expected repo) |
-| `scripts/check-release.mjs`                                                                                                  | keep the check: it refuses the placeholder     |
-
-Then run `npm run check` again and commit.
+Done on 2026-12-04 before the first push: every `OWNER/REPO` now reads
+`RUBAAKRISHNAN/websec-kit` and CODEOWNERS names `@RUBAAKRISHNAN`
+(package.json files, package READMEs, README badge, issue template,
+`tests/packages.test.ts`, the docs). `scripts/check-release.mjs` still
+refuses the old placeholder. If the repository is ever renamed or moved,
+change all of them together (`git grep -n "RUBAAKRISHNAN/websec-kit"`).
 
 ## 3. Create the GitHub repository and push
 
 - [ ] Create a **public** repository (provenance is not generated for
       private ones). Don't add a README or license there; this repository
       has them.
-- [ ] `git remote add origin https://github.com/<user>/<repo>.git`, then
+- [ ] `git remote add origin https://github.com/RUBAAKRISHNAN/websec-kit.git`, then
       `git push -u origin main`.
 
 ## 4. GitHub settings

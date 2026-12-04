@@ -10,13 +10,13 @@
     "zod",
     "secure-defaults"
   ],
-  "homepage": "https://github.com/OWNER/REPO/tree/main/packages/core#readme",
+  "homepage": "https://github.com/RUBAAKRISHNAN/websec-kit/tree/main/packages/core#readme",
   "bugs": {
-    "url": "https://github.com/OWNER/REPO/issues"
+    "url": "https://github.com/RUBAAKRISHNAN/websec-kit/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/OWNER/REPO.git",
+    "url": "git+https://github.com/RUBAAKRISHNAN/websec-kit.git",
     "directory": "packages/core"
   },
   "license": "MIT",

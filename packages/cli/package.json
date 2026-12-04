@@ -10,13 +10,13 @@
     "express",
     "owasp"
   ],
-  "homepage": "https://github.com/OWNER/REPO/tree/main/packages/cli#readme",
+  "homepage": "https://github.com/RUBAAKRISHNAN/websec-kit/tree/main/packages/cli#readme",
   "bugs": {
-    "url": "https://github.com/OWNER/REPO/issues"
+    "url": "https://github.com/RUBAAKRISHNAN/websec-kit/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/OWNER/REPO.git",
+    "url": "git+https://github.com/RUBAAKRISHNAN/websec-kit.git",
     "directory": "packages/cli"
   },
   "license": "MIT",

@@ -1,11 +1,11 @@
 # websec-kit
 
 <!--
-  Badges. Replace OWNER/REPO with your GitHub user and repository name.
+  Badges.
   The npm badge says "not found" until the first release is published.
 -->
 
-[![CI](https://github.com/OWNER/REPO/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/ci.yml)
+[![CI](https://github.com/RUBAAKRISHNAN/websec-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/RUBAAKRISHNAN/websec-kit/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/websec-kit)](https://www.npmjs.com/package/websec-kit)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 

@@ -1,20 +1,19 @@
 # Code owners are asked to review every pull request that touches their files.
-# Replace @OWNER with your GitHub username (or a team such as @org/security).
 
 # Everything
-* @OWNER
+* @RUBAAKRISHNAN
 
 # Changes here affect what runs in CI, what gets published, and how secrets
 # and permissions are handled: always review them.
-/.github/ @OWNER
-/.changeset/ @OWNER
-/SECURITY.md @OWNER
+/.github/ @RUBAAKRISHNAN
+/.changeset/ @RUBAAKRISHNAN
+/SECURITY.md @RUBAAKRISHNAN
 
 # Scanner settings and the tests that guard the workflows: a pull request
 # could otherwise relax the checks that run on it.
-/.gitleaks.toml @OWNER
-/.semgrepignore @OWNER
-/.zap/ @OWNER
-/scripts/ @OWNER
-/tests/workflows.test.ts @OWNER
-/tests/workflow-rules.ts @OWNER
+/.gitleaks.toml @RUBAAKRISHNAN
+/.semgrepignore @RUBAAKRISHNAN
+/.zap/ @RUBAAKRISHNAN
+/scripts/ @RUBAAKRISHNAN
+/tests/workflows.test.ts @RUBAAKRISHNAN
+/tests/workflow-rules.ts @RUBAAKRISHNAN

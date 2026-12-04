@@ -146,14 +146,12 @@ its own job, so one failure never hides another.
 ## First push checklist
 
 1. Create the repository on GitHub and push `main`.
-2. Replace the placeholders:
-   - `OWNER/REPO` in the CI badge in `README.md`;
-   - `@OWNER` in `.github/CODEOWNERS`;
-   - `OWNER/REPO` in `.github/ISSUE_TEMPLATE/config.yml`;
-   - `OWNER/REPO` in the `repository.url` of the four
-     `packages/*/package.json` files (npm provenance requires it to match
-     the repository exactly, including case; the release check refuses the
-     placeholder).
+2. The repository is `RUBAAKRISHNAN/websec-kit`: the CI badge in
+   `README.md`, `.github/CODEOWNERS`, `.github/ISSUE_TEMPLATE/config.yml`
+   and the `repository.url` of the four `packages/*/package.json` files
+   point there (npm provenance requires the URL to match the repository
+   exactly, including case; the release check still refuses the old
+   `OWNER/REPO` placeholder, so a fork that forgets to change it fails).
 3. Settings → Code security: turn on **Dependabot alerts**, **Dependabot
    security updates**, **Private vulnerability reporting** and, for a public
    repository, **Secret scanning** and **Push protection**.

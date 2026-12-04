@@ -66,7 +66,7 @@ only by attw and never ships.
   local paths.
 - Privacy check allows exactly one drive path: the CLI's documented
   `C:\Windows` fallback when `%SystemRoot%` is unset (`deps.ts`).
-- Package READMEs on npm link to the project README with `OWNER/REPO`
+- Package READMEs on npm link to the project README with `OWNER/REPO` (replaced before the first push)
   URLs; the frontend README's relative link to `../express/README.md`
   won't resolve on npmjs.com (it does on GitHub).
 

@@ -23,7 +23,8 @@ import { PACKAGES, ROOT, packAll, readTarball } from "../scripts/pack-lib.mjs";
  * Runs on the BUILT packages: `npm run check` builds before it tests.
  */
 
-const PLACEHOLDER = "OWNER/REPO";
+/** The GitHub repository every package points at. */
+const REPO = "RUBAAKRISHNAN/websec-kit";
 const LIBRARIES = new Set(["core", "express", "frontend"]);
 
 interface Manifest {
@@ -126,11 +127,11 @@ describe.each(PACKAGES)("$name tarball", ({ dir, name }) => {
     expect(m.author).toBeTruthy();
     expect(m.repository).toEqual({
       type: "git",
-      url: `git+https://github.com/${PLACEHOLDER}.git`,
+      url: `git+https://github.com/${REPO}.git`,
       directory: `packages/${dir}`,
     });
-    expect(m.bugs?.url).toBe(`https://github.com/${PLACEHOLDER}/issues`);
-    expect(m.homepage).toBe(`https://github.com/${PLACEHOLDER}/tree/main/packages/${dir}#readme`);
+    expect(m.bugs?.url).toBe(`https://github.com/${REPO}/issues`);
+    expect(m.homepage).toBe(`https://github.com/${REPO}/tree/main/packages/${dir}#readme`);
     expect(m.files).toEqual(["dist", "README.md", "LICENSE"]);
     expect(m.engines?.node).toBe("^22.22.2 || >=24.15.0");
     expect(m.publishConfig).toEqual({ access: "public", provenance: true });

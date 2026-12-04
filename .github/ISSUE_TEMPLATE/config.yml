@@ -3,7 +3,7 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a security vulnerability (private)
-    # Replace OWNER/REPO (GitHub needs a full URL here). Opens the private
+    # GitHub needs a full URL here. Opens the private
     # vulnerability reporting form (turn it on in Settings -> Code security).
-    url: https://github.com/OWNER/REPO/security/advisories/new
+    url: https://github.com/RUBAAKRISHNAN/websec-kit/security/advisories/new
     about: Please do NOT open a public issue for a security problem. Report it privately here (see SECURITY.md).

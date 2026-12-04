@@ -26,7 +26,7 @@ websec audit
 websec audit --url http://localhost:3000
 ```
 
-Full documentation: the [project README](https://github.com/OWNER/REPO#readme).
+Full documentation: the [project README](https://github.com/RUBAAKRISHNAN/websec-kit#readme).
 
 ## `websec init`
 

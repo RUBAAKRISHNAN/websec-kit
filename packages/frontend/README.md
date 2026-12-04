@@ -1,6 +1,6 @@
 # @websec-kit/frontend
 
-Browser-side helpers that pair with [`websec-kit`](../express/README.md):
+Browser-side helpers that pair with [`websec-kit`](https://github.com/RUBAAKRISHNAN/websec-kit/blob/main/packages/express/README.md):
 
 | Helper                                        | What it does                                                                                         |
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -25,7 +25,7 @@ element.innerHTML = sanitizeHtml(userHtml);
 await secureFetch("/api/notes", { method: "POST", body: JSON.stringify(note) });
 ```
 
-Full documentation: the [project README](https://github.com/OWNER/REPO#readme).
+Full documentation: the [project README](https://github.com/RUBAAKRISHNAN/websec-kit#readme).
 
 Works in current browsers. `sanitizeHtml`, `safeUrl`, `safeLinkProps`,
 `isSameOrigin` and `createSafeStorage` (memory only) also work in Node for

@@ -31,7 +31,7 @@ app.use(security);
 app.use(security.errorHandler()); // after your routes
 ```
 
-Full documentation: the [project README](https://github.com/OWNER/REPO#readme).
+Full documentation: the [project README](https://github.com/RUBAAKRISHNAN/websec-kit#readme).
 
 ## Minimal example
 

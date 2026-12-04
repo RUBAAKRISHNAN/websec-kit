@@ -79,8 +79,8 @@ started on a `v*` tag, and still needs the environment approval.
    "Require two-factor authentication and disallow tokens". Trusted
    publishing keeps working.
 
-`scripts/check-release.mjs` fails until the `OWNER/REPO` placeholders in the
-four `package.json` files are replaced (see `docs/ci-security.md`).
+`scripts/check-release.mjs` refuses an `OWNER/REPO` placeholder in the
+four `package.json` files (they point at `RUBAAKRISHNAN/websec-kit`).
 
 ## If a release stops halfway
 
