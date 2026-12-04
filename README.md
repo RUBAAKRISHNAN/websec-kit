@@ -1,12 +1,11 @@
 # websec-kit
 
 <!--
-  Badges.
-  The npm badge says "not found" until the first release is published.
+  Badges. No npm badge until the first release: it would point at a
+  package name nobody owns yet (release-checklist.md, "First 24 hours").
 -->
 
 [![CI](https://github.com/RUBAAKRISHNAN/websec-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/RUBAAKRISHNAN/websec-kit/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/websec-kit)](https://www.npmjs.com/package/websec-kit)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
 Strong-default security middleware for Express: one call adds the common web

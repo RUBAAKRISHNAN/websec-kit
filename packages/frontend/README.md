@@ -1,5 +1,7 @@
 # @websec-kit/frontend
 
+> Status: early development, not published to npm yet.
+
 Browser-side helpers that pair with [`websec-kit`](https://github.com/RUBAAKRISHNAN/websec-kit/blob/main/packages/express/README.md):
 
 | Helper                                        | What it does                                                                                         |

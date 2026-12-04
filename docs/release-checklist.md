@@ -121,6 +121,8 @@ the tag push runs Release, which waits for your approval on the
       the next release on) provenance.
 - [ ] Install from npm in an empty folder and run the README quick start.
 - [ ] `npm audit signatures` in that folder: all packages verified.
+- [ ] Add the npm badge back to `README.md`
+      (`[![npm](https://img.shields.io/npm/v/websec-kit)](https://www.npmjs.com/package/websec-kit)`).
 - [ ] Update the README status line ("not published yet") in all READMEs
       and the CLI README warning; release it as the next patch.
 - [ ] Watch the repository: issues, security reports, Dependabot pull
