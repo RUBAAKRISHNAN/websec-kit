@@ -42,7 +42,7 @@
       "title": "Possible SQL built from strings",
       "detail": "If a value in the string comes from a request, this is SQL injection.",
       "fix": "Use parameters: db.all(\"SELECT * FROM users WHERE name = ?\", [name]), or your query builder's placeholders.",
-      "location": "src/app.js:119"
+      "location": "src/app.js:136"
     },
     {
       "id": "sql-string-building",
@@ -50,7 +50,7 @@
       "title": "Possible SQL built from strings",
       "detail": "If a value in the string comes from a request, this is SQL injection.",
       "fix": "Use parameters: db.all(\"SELECT * FROM users WHERE name = ?\", [name]), or your query builder's placeholders.",
-      "location": "src/app.js:151"
+      "location": "src/app.js:168"
     },
     {
       "id": "frame-protection-missing",

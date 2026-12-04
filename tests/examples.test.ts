@@ -3,7 +3,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createApp } from "vulnerable-app";
 import { start } from "vulnerable-app/start";
 
 /*
@@ -24,11 +25,30 @@ describe("vulnerable-app safety", () => {
     );
   });
 
-  it.each(["0.0.0.0", "::", "192.168.1.10", "example.com"])("refuses host %s", async (host) => {
-    await expect(start({ host, env: {}, log: quiet })).rejects.toThrow(
-      /only listens on 127\.0\.0\.1/,
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("refuses NODE_ENV=production in the real environment even if a test env is passed", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    await expect(start({ env: {}, log: quiet })).rejects.toThrow(
+      /refuses to start with NODE_ENV=production/,
     );
   });
+
+  it("refuses to build the app at all with NODE_ENV=production (createApp is exported)", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    await expect(createApp()).rejects.toThrow(/refuses to start with NODE_ENV=production/);
+  });
+
+  it.each(["0.0.0.0", "::", "::1", "192.168.1.10", "example.com"])(
+    "refuses host %s",
+    async (host) => {
+      await expect(start({ host, env: {}, log: quiet })).rejects.toThrow(
+        /only listens on 127\.0\.0\.1/,
+      );
+    },
+  );
 
   it("listens on 127.0.0.1 and prints the banner", async () => {
     const printed: string[] = [];

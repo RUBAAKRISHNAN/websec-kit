@@ -6,7 +6,9 @@
   "type": "module",
   "exports": {
     ".": "./src/app.js",
-    "./start": "./src/start.js"
+    "./start": "./src/start.js",
+    "./sessions": "./src/sessions.js",
+    "./public/client.js": "./public/client.js"
   },
   "scripts": {
     "start": "node src/server.js",

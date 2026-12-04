@@ -4,6 +4,7 @@
  * the matching attack.
  */
 
+import { randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { sanitizeHtml } from "@websec-kit/frontend";
@@ -41,6 +42,8 @@ export async function createApp(options = {}) {
   // SAFE (passwords): argon2id with a random salt per password (hashPassword).
   await seed(db, hashPassword);
   const sessions = createSessions();
+  /** A real argon2id hash of a random value, compared against for unknown users. */
+  const dummyHash = hashPassword(randomBytes(32).toString("base64url"));
 
   const app = express();
   const security = websec(
@@ -57,9 +60,8 @@ export async function createApp(options = {}) {
 
   /** Sets a cookie with websec's safe defaults (HttpOnly, Secure, SameSite, __Host-). */
   /** @param {import("express").Response} res */
-  const cookieSetter = (res) => (/** @type {string} */ name, /** @type {string} */ value) => {
-    security.secureCookie(res, name, value);
-  };
+  const cookieSetter = (res) => (/** @type {string} */ name, /** @type {string} */ value) =>
+    security.secureCookie(res, name, value); // returns the final name, e.g. "__Host-sid"
   // Every visitor gets an (anonymous) session, so the login form has a CSRF token too.
   app.use((req, res, next) => {
     sessions.ensure(req, cookieSetter(res));
@@ -89,9 +91,20 @@ export async function createApp(options = {}) {
       const body = /** @type {{ username: string, email: string, password: string }} */ (req.body);
       // SAFE (SQL): a parameterized query. Parameters, not websec-kit, are what
       // stop SQL injection; validation and logging are a second layer.
+      const hash = await hashPassword(body.password);
+      // A taken name is a clear 409, not a crash (500). This still tells the
+      // caller the name exists, as every open signup form does; the auth
+      // limiter keeps that slow.
+      // (ON CONFLICT DO NOTHING: no row is written and changes is 0.)
       const result = db
-        .prepare("INSERT INTO users (username, email, password) VALUES (?, ?, ?)")
-        .run(body.username, body.email, await hashPassword(body.password));
+        .prepare(
+          "INSERT INTO users (username, email, password) VALUES (?, ?, ?) ON CONFLICT(username) DO NOTHING",
+        )
+        .run(body.username, body.email, hash);
+      if (result.changes === 0) {
+        res.status(409).json({ error: "That username is taken" });
+        return;
+      }
       res.status(201).json({ id: Number(result.lastInsertRowid) });
     },
   );
@@ -107,7 +120,10 @@ export async function createApp(options = {}) {
     const user = /** @type {{ id: number, username: string, password: string } | undefined} */ (
       db.prepare("SELECT id, username, password FROM users WHERE username = ?").get(body.username)
     );
-    if (user === undefined || !(await verifyPassword(user.password, body.password))) {
+    // An unknown user is checked against a dummy hash, so the answer takes
+    // as long as a wrong password and the timing doesn't reveal which names exist.
+    const valid = await verifyPassword(user?.password ?? (await dummyHash), body.password);
+    if (user === undefined || !valid) {
       res.status(401).json({ error: "Invalid username or password" });
       return;
     }
@@ -122,7 +138,8 @@ export async function createApp(options = {}) {
 
   // SAFE (NoSQL operator injection): websec blocks "$" keys before any route
   // runs ({"$ne": null} gets 400 NOSQL_KEY_BLOCKED), and the schema only
-  // accepts strings.
+  // accepts strings. (This app has no document store: the route shares the
+  // SQL login() above. What it demonstrates is the "$" operator blocking.)
   app.post("/login-nosql", security.authLimiter(), loginSchema, login);
 
   app.get(

@@ -56,10 +56,27 @@ function matches(doc, query) {
 }
 
 /**
+ * Safety guard: throws if either the given env or the real process
+ * environment says production. Checked by createApp() (which is exported, so
+ * someone could listen() on it themselves) and again by start().
+ * @param {Record<string, string | undefined>} [env]
+ */
+export function refuseProduction(env = process.env) {
+  if (env["NODE_ENV"] === "production" || process.env["NODE_ENV"] === "production") {
+    throw new Error(
+      "vulnerable-app refuses to start with NODE_ENV=production: it is INTENTIONALLY INSECURE and must never be deployed.",
+    );
+  }
+}
+
+/**
  * Builds the vulnerable app with a fresh in-memory database.
+ * Refuses NODE_ENV=production. Prefer start(), which also binds to
+ * 127.0.0.1 only.
  * @returns {Promise<{ app: import("express").Express, db: DatabaseSync }>}
  */
 export async function createApp() {
+  refuseProduction();
   const db = new DatabaseSync(":memory:");
   await seed(db, weakHash);
   // A "document store" next to SQL for the NoSQL route. FLAW (A02): it
