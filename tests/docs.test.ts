@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
@@ -98,21 +98,39 @@ describe("config reference", () => {
 
 // ---------------------------------------------------------------- exports
 
+const express = require("websec-kit") as Record<string, unknown> & { websec: object };
+const frontend = require("@websec-kit/frontend") as Record<string, unknown>;
+
+/** True if the name is written as code on its own: `name` or `name(...)` (not a longer name). */
+const documents = (text: string, name: string) =>
+  text.includes(`\`${name}\``) || text.includes(`\`${name}(`);
+
 describe("public API", () => {
   it("documents every runtime export of websec-kit and every websec.* helper", () => {
-    const express = require("websec-kit") as Record<string, unknown> & { websec: object };
     const names = [
       ...Object.keys(express).filter((name) => name !== "default"),
       ...Object.keys(express.websec).map((name) => `websec.${name}`),
     ];
-    const missing = names.filter((name) => !allDocs.includes(`\`${name}`));
+    const missing = names.filter((name) => !documents(allDocs, name));
     expect(missing).toEqual([]);
   });
 
   it("documents every export of @websec-kit/frontend", () => {
-    const frontend = require("@websec-kit/frontend") as Record<string, unknown>;
-    const missing = Object.keys(frontend).filter((name) => !allDocs.includes(`\`${name}`));
+    const missing = Object.keys(frontend).filter((name) => !documents(allDocs, name));
     expect(missing).toEqual([]);
+  });
+
+  it("lists nothing in the README's API section that doesn't exist", () => {
+    const real = new Set([
+      ...Object.keys(express),
+      ...Object.keys(express.websec).map((name) => `websec.${name}`),
+      ...Object.keys(frontend),
+    ]);
+    const listed = [...section("API at a glance").matchAll(/`([\w.]+)`/g)].map((m) => m[1] ?? "");
+    expect(listed.length).toBeGreaterThan(20);
+    // (Package names are written in backticks too.)
+    const packages = new Set(["websec-kit", "@websec-kit/frontend"]);
+    expect(listed.filter((name) => !real.has(name) && !packages.has(name))).toEqual([]);
   });
 
   it("documents both CLI commands", () => {
@@ -141,15 +159,40 @@ describe("links", () => {
 // ---------------------------------------------------------------- honesty
 
 describe("no overclaiming", () => {
-  const CLAIM = /\b(unhackable|bulletproof|100\s?% secure|fully secure|completely secure)\b/i;
+  const CLAIM =
+    /\b(unhackable|bulletproof|100\s?% secure|fully secure|completely secure|totally secure|prevents all|blocks all|stops all|guarantee[sd]?|complete protection|impossible to hack)\b/gi;
+  /** A negation shortly before the claim ("does not make an application unhackable"). */
+  const NEGATED = /\b(not|never|no|nor|cannot|isn't|doesn't|won't)\b(\W+\w+){0,5}\W*$/i;
+
+  /**
+   * Every claim that isn't directly negated. Paragraphs are re-joined (a
+   * sentence may wrap over lines) and split into sentences; table rows are
+   * checked one by one, so one "no" elsewhere in a table exempts nothing.
+   */
+  const claimsIn = (text: string): string[] =>
+    text
+      .split(/\n\s*\n/)
+      .flatMap((paragraph) =>
+        paragraph.trimStart().startsWith("|")
+          ? paragraph.split("\n")
+          : paragraph.replaceAll("\n", " ").split(/(?<=[.!?])\s+/),
+      )
+      .flatMap((line) =>
+        [...line.matchAll(CLAIM)]
+          .filter((m) => !NEGATED.test(line.slice(0, m.index)))
+          .map(() => line),
+      );
+
+  it("catches a claim and accepts a negated one (checker self-test)", () => {
+    expect(claimsIn("websec-kit is unhackable, no setup needed.")).toHaveLength(1);
+    expect(claimsIn("| a | no | b |\n| It prevents all attacks |")).toHaveLength(1);
+    expect(claimsIn("It does not make an application unhackable.")).toEqual([]);
+  });
+
   it.each(docFiles.map((f) => [f.slice(root.length + 1), f]))(
     "%s never claims complete security",
     (_name, file) => {
-      const sentences = readFileSync(file, "utf8").split(/(?<=[.!?])\s+|\n\n/);
-      const claims = sentences.filter(
-        (s) => CLAIM.test(s) && !/\b(not|no|never|nothing|cannot)\b/i.test(s),
-      );
-      expect(claims).toEqual([]);
+      expect(claimsIn(readFileSync(file, "utf8"))).toEqual([]);
     },
   );
 });
@@ -184,7 +227,14 @@ const inOrder = (text: string, needles: string[]) => {
 describe("middleware order diagram", () => {
   it("the code mounts the steps in this order (else update STEPS and the README)", () => {
     const source = readFileSync(join(root, "packages", "express", "src", "instance.ts"), "utf8");
-    const body = source.slice(source.indexOf("const steps"), source.indexOf("// 9 = your routes"));
+    const start = source.indexOf("const steps");
+    const end = source.indexOf("// 9 = your routes");
+    expect(start, "marker 'const steps' not found").toBeGreaterThan(0);
+    expect(end, "marker '// 9 = your routes' not found").toBeGreaterThan(start);
+    const body = source.slice(start, end);
+    // Step 1 is in the array literal; every other step is one push. A new
+    // step means a new push, which must also be added to STEPS and the README.
+    expect(body.match(/steps\.push\(/g)).toHaveLength(STEPS.length - 1);
     expect(
       inOrder(
         body,
@@ -257,4 +307,92 @@ describe("README quick start", () => {
       child.kill();
     }
   }, 20_000);
+});
+
+describe("README quick start: fail closed", () => {
+  it("throws at startup without NODE_ENV and secrets, as the README says", () => {
+    const code = /```js\n([\s\S]*?)```/.exec(section("Quick start"))?.[1] ?? "";
+    expect(code).toContain("app.use(websec());");
+    const env = { ...process.env };
+    for (const name of ["NODE_ENV", "SESSION_SECRET", "CSRF_SECRET", "JWT_SECRET"]) {
+      // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- building a clean child env
+      delete env[name];
+    }
+    // The unchanged snippet: it must exit with an error before it ever listens.
+    const result = spawnSync(process.execPath, ["-e", code], {
+      cwd: root,
+      env,
+      encoding: "utf8",
+      timeout: 15_000,
+    });
+    expect(result.status).not.toBe(0);
+    expect(result.status).not.toBeNull(); // null = killed by the timeout (it kept running)
+    expect(result.stderr).toContain("SESSION_SECRET");
+  }, 20_000);
+});
+
+// ---------------------------------------------------------------- copies
+
+/** The rows of the first Markdown table in the text, cells trimmed. */
+function firstTable(text: string): string[][] {
+  const lines = text.split("\n");
+  const start = lines.findIndex((line) => line.trim().startsWith("|"));
+  const rows: string[][] = [];
+  for (const line of lines.slice(start)) {
+    if (!line.trim().startsWith("|")) break;
+    if (/^\|[\s|:-]+\|$/.test(line.trim())) continue; // the --- separator row
+    rows.push(
+      line
+        .trim()
+        .slice(1, -1)
+        .split("|")
+        .map((cell) => cell.trim()),
+    );
+  }
+  return rows;
+}
+
+describe("copies and lists stay complete", () => {
+  it("the README results table is exactly the one in docs/results.md", () => {
+    const results = readFileSync(join(root, "docs", "results.md"), "utf8");
+    const original = firstTable(results);
+    expect(original.length).toBeGreaterThan(3);
+    expect(firstTable(section("Results: the demo apps before and after"))).toEqual(original);
+  });
+
+  it("credits every runtime dependency of the four packages", () => {
+    const credits = section("Credits");
+    const deps = ["core", "express", "frontend", "cli"].flatMap((dir) => {
+      const pkg = JSON.parse(readFileSync(join(root, "packages", dir, "package.json"), "utf8")) as {
+        dependencies?: Record<string, string>;
+      };
+      return Object.keys(pkg.dependencies ?? {}).filter((name) => !name.startsWith("@websec-kit/"));
+    });
+    expect(deps.length).toBeGreaterThan(10);
+    const missing = [...new Set(deps)].filter(
+      (name) => !credits.toLowerCase().includes(`[${name.toLowerCase()}]`),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it("interview-notes explains every source module", () => {
+    const notes = readFileSync(join(root, "docs", "interview-notes.md"), "utf8");
+    const missing: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) walk(path);
+        else if (entry.name.endsWith(".ts")) {
+          // Named by file (`sanitize.ts`) or by path inside the package (`audit/static/secrets.ts`).
+          const inPackage = path.slice(path.indexOf("src") + 4).replaceAll("\\", "/");
+          if (!notes.includes(`\`${inPackage}\``) && !notes.includes(`\`${entry.name}\``)) {
+            missing.push(path.slice(root.length + 1));
+          }
+        }
+      }
+    };
+    for (const dir of ["core", "express", "frontend", "cli"])
+      walk(join(root, "packages", dir, "src"));
+    expect(missing).toEqual([]);
+  });
 });

@@ -33,6 +33,7 @@ protected, plus attack tests, prove each protection works.
 | `resolveConfig.ts` | The pipeline: merge, validate (every problem at once), decide strict mode from `NODE_ENV`, read and check secrets, hide them, deep-freeze.                                        |
 | `errors.ts`        | `WebsecConfigError`: lists every problem with a readable path like `cors.origins[1]`.                                                                                             |
 | `types.ts`         | TypeScript types derived from the schema, including `WebsecUserConfig` (everything optional).                                                                                     |
+| `index.ts`         | The package entry: exports `defaults`, `resolveConfig`, the schema, the merge helpers and the types.                                                                              |
 
 ### `websec-kit` (Express)
 
@@ -47,7 +48,7 @@ protected, plus attack tests, prove each protection works.
 | `rateLimit.ts`      | Step 4 and `authLimiter()`: express-rate-limit, optional shared store via a factory, `onStoreError` allow/block, sanity checks on store answers.                 |
 | `body.ts`           | Step 5: JSON and form parsers with size limits (413).                                                                                                            |
 | `sanitize.ts`       | Step 7: hpp (one value per parameter), NoSQL key blocking, HTML cleaning of string values; also `guardParams()` for route params.                                |
-| `purify.ts`         | The private DOMPurify instance on a private jsdom window, created on first use.                                                                                  |
+| `purify.ts`         | The private DOMPurify instance on its own jsdom window, created on first use.                                                                                    |
 | `csrf.ts`           | Step 8: csrf-csrf double-submit tokens, bound to an anonymous signed browser id or your session id; `csrfToken()` and `csrfRoute()`.                             |
 | `guardBody.ts`      | The NoSQL and HTML checks for bodies a route parses itself (multer, `express.text()`).                                                                           |
 | `validate.ts`       | `validate({ body, query, params })` with any Standard Schema library; parsed values replace the originals; 400 on failure.                                       |
@@ -61,34 +62,43 @@ protected, plus attack tests, prove each protection works.
 
 ### `@websec-kit/frontend` (browser)
 
-| Module            | What it does                                                                                                                                                                                                                           |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sanitize.ts`     | `sanitizeHtml()` and `sanitizeToTrustedHTML()`: DOMPurify with safe defaults, safe links in the output.                                                                                                                                |
-| `purify.ts`       | Its own private DOMPurify instance, so other code on the page can't weaken it.                                                                                                                                                         |
-| `env/`            | Which `window` to use: the page's in the browser build, a private jsdom in the Node build.                                                                                                                                             |
-| `url.ts`          | `safeUrl()`, `safeLinkProps()`, `isSameOrigin()`: parse URLs like the browser does, allow only listed protocols, else `BLANK_URL` (`about:blank`); `DEFAULT_LINK_PROTOCOLS` is the default list.                                       |
-| `fetch.ts`        | `secureFetch` / `createSecureFetch()`: adds the CSRF header on unsafe methods, sends cookies only to allowed origins, refuses redirects while the token is attached, retries once on an expired token, times out (`SecureFetchError`). |
-| `storage.ts`      | `safeStorage` / `createSafeStorage()`: localStorage wrapper that refuses token-like keys and JWT-like values (`SafeStorageError`).                                                                                                     |
-| `csp.ts`          | `getCspNonce()` reads the server's nonce from the page; `createTrustedTypesPolicy()` makes a Trusted Types policy that sanitizes.                                                                                                      |
-| `trustedTypes.ts` | The Trusted Types plumbing shared by the above.                                                                                                                                                                                        |
+| Module                  | What it does                                                                                                                                                                                                                           |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sanitize.ts`           | `sanitizeHtml()` and `sanitizeToTrustedHTML()`: DOMPurify with safe defaults, safe links in the output.                                                                                                                                |
+| `purify.ts`             | Its own private DOMPurify instance, so other code on the page can't weaken it.                                                                                                                                                         |
+| `env/window.ts`         | Node build: uses a global `window` if the process has one, else creates a private jsdom window on first use.                                                                                                                           |
+| `env/window.browser.ts` | Browser build: the page's own `window` (none in a worker, where sanitizing is refused).                                                                                                                                                |
+| `url.ts`                | `safeUrl()`, `safeLinkProps()`, `isSameOrigin()`: parse URLs like the browser does, allow only listed protocols, else `BLANK_URL` (`about:blank`); `DEFAULT_LINK_PROTOCOLS` is the default list.                                       |
+| `fetch.ts`              | `secureFetch` / `createSecureFetch()`: adds the CSRF header on unsafe methods, sends cookies only to allowed origins, refuses redirects while the token is attached, retries once on an expired token, times out (`SecureFetchError`). |
+| `storage.ts`            | `safeStorage` / `createSafeStorage()`: localStorage wrapper that refuses token-like keys and JWT-like values (`SafeStorageError`).                                                                                                     |
+| `csp.ts`                | `getCspNonce()` reads the server's nonce from the page; `createTrustedTypesPolicy()` makes a Trusted Types policy that sanitizes.                                                                                                      |
+| `trustedTypes.ts`       | The Trusted Types plumbing shared by the above.                                                                                                                                                                                        |
+| `index.ts`              | The package entry: re-exports everything above.                                                                                                                                                                                        |
 
 ### `websec` (CLI)
 
-| Module                              | What it does                                                                                                                    |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `cli.ts`, `index.ts`                | Command-line parsing (commander) and exit codes.                                                                                |
-| `deps.ts`                           | Everything that touches the outside world (printing, prompts, processes, HTTP) in one object, so tests use fakes.               |
-| `init/detect.ts`                    | Finds the module type, TypeScript, package manager and entry file.                                                              |
-| `init/templates.ts`                 | The generated `security.config.js`, `.env.example` and the wiring lines.                                                        |
-| `init/safeFs.ts`                    | Writes only inside the project, never through a symlink, never overwrites without a yes.                                        |
-| `init/init.ts`                      | The `websec init` flow.                                                                                                         |
-| `gitignore.ts`                      | A cautious `.gitignore` reader for when git can't answer.                                                                       |
-| `audit/files.ts`                    | Reads the project's text files once (skips `node_modules`, symlinks, files over 1 MB).                                          |
-| `audit/static/*`                    | Code checks: missing protections, hard-coded secrets, `eval`, SQL built from strings, `.env` handling, `NODE_ENV`, `npm audit`. |
-| `audit/live/live.ts`                | Checks against a running server you own: headers, cookies, CORS, error leaks, HTTPS redirect, a short rate-limit burst.         |
-| `audit/score.ts`                    | 100 minus 25/10/5/2 per failing check (critical/high/medium/low), each check counted once.                                      |
-| `audit/report.ts`, `audit/audit.ts` | Runs the checks and prints the report (or JSON).                                                                                |
-| `errors.ts`, `version.ts`           | User-facing errors (exit 2, no stack); the version `init` installs.                                                             |
+| Module                              | What it does                                                                                                            |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `cli.ts`, `index.ts`                | Command-line parsing (commander) and exit codes.                                                                        |
+| `deps.ts`                           | Everything that touches the outside world (printing, prompts, processes, HTTP) in one object, so tests use fakes.       |
+| `init/detect.ts`                    | Finds the module type, TypeScript, package manager and entry file.                                                      |
+| `init/templates.ts`                 | The generated `security.config.js` (`.ts` for TypeScript), `.env.example` and the wiring lines.                         |
+| `init/safeFs.ts`                    | Writes only inside the project, never through a symlink, never overwrites without a yes.                                |
+| `init/init.ts`                      | The `websec init` flow.                                                                                                 |
+| `gitignore.ts`                      | A cautious `.gitignore` reader for when git can't answer.                                                               |
+| `audit/files.ts`                    | Reads the project's text files once (skips `node_modules`, symlinks, files over 1 MB).                                  |
+| `audit/static/protections.ts`       | Express app without security headers, rate limiting or CSRF protection.                                                 |
+| `audit/static/secrets.ts`           | Hard-coded secrets and keys in the code.                                                                                |
+| `audit/static/evalUse.ts`           | `eval`, `new Function` and the `vm` module (not a sandbox).                                                             |
+| `audit/static/sqlStrings.ts`        | SQL that looks built from strings (a hint, not proof).                                                                  |
+| `audit/static/envFiles.ts`          | `.env` committed or not ignored by git.                                                                                 |
+| `audit/static/nodeEnv.ts`           | `NODE_ENV=production` missing or hard-coded.                                                                            |
+| `audit/static/dependencies.ts`      | Runs `npm audit` when there is a lockfile.                                                                              |
+| `audit/live/live.ts`                | Checks against a running server you own: headers, cookies, CORS, error leaks, HTTPS redirect, a short rate-limit burst. |
+| `audit/score.ts`                    | 100 minus 25/10/5/2 per failing check (critical/high/medium/low), each check counted once.                              |
+| `audit/report.ts`, `audit/audit.ts` | Runs the checks and prints the report (or JSON).                                                                        |
+| `audit/types.ts`                    | The shapes shared by the checks: a finding (id, severity, title, detail, fix, location) and a skipped check.            |
+| `errors.ts`, `version.ts`           | User-facing errors (exit 2, no stack); the version `init` installs.                                                     |
 
 ## Design decisions and trade-offs
 

@@ -31,25 +31,26 @@ says so.
 
 ## Attacks covered, how, and where it is proven
 
-Every row has an attack test in `tests/attacks/` that succeeds against
-`examples/vulnerable-app` and fails against `examples/protected-app`.
+Rows that link a file in `tests/attacks/` have an attack test that succeeds
+against `examples/vulnerable-app` and fails against `examples/protected-app`;
+the others are proven by unit tests.
 
-| Attack                   | Mechanism                                                                                                                                                    | Proof                                                               |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| CSRF                     | Unsafe methods need a token in `x-csrf-token` (csrf-csrf, signed, bound to an anonymous browser id or your session id); cookies are `SameSite=Lax`.          | [csrf.test.ts](../tests/attacks/csrf.test.ts)                       |
-| Reflected XSS            | CSP without inline scripts; HTML in input cleaned by DOMPurify; the demo's own output escaping.                                                              | [xss-reflected.test.ts](../tests/attacks/xss-reflected.test.ts)     |
-| Stored XSS               | Same; stored values were cleaned on the way in.                                                                                                              | [xss-stored.test.ts](../tests/attacks/xss-stored.test.ts)           |
-| NoSQL operator injection | Keys starting with `$`, containing `.` or `[$` are refused with 400 `NOSQL_KEY_BLOCKED`.                                                                     | [nosql-injection.test.ts](../tests/attacks/nosql-injection.test.ts) |
-| Password guessing        | `authLimiter()`: 5 attempts per 15 minutes per IP, shared across all auth routes, successful attempts counted; fails closed (503) if a shared store is down. | [brute-force.test.ts](../tests/attacks/brute-force.test.ts)         |
-| Cross-origin reads       | No CORS origin allowed by default; `*` with credentials is a config error.                                                                                   | [cors.test.ts](../tests/attacks/cors.test.ts)                       |
-| Oversized bodies         | 100 kB JSON/form limits (413).                                                                                                                               | [oversized-body.test.ts](../tests/attacks/oversized-body.test.ts)   |
-| Information leaks        | Generic JSON errors, no stack traces, no `X-Powered-By`, headers on errors and 404s.                                                                         | [info-leak.test.ts](../tests/attacks/info-leak.test.ts)             |
-| IDOR                     | `requireOwner()` compares the resource owner with `req.user.id` (403; missing resources 404 or 403).                                                         | [idor.test.ts](../tests/attacks/idor.test.ts)                       |
-| Weak password storage    | `hashPassword()`: argon2id, m=19 MiB, t=2, p=1, length capped at 1 KiB.                                                                                      | [weak-storage.test.ts](../tests/attacks/weak-storage.test.ts)       |
-| Clickjacking             | `frame-ancestors 'none'` and `X-Frame-Options: DENY`.                                                                                                        | header unit tests in `packages/express/test`                        |
-| Faked client IP          | `X-Forwarded-For` ignored unless `trustProxy` is set; a warning when the setting looks wrong.                                                                | unit tests in `packages/express/test`                               |
-| JWT forgery              | One HMAC algorithm accepted (`none` and other algorithms fail); short expiry; optional issuer and audience.                                                  | unit tests in `packages/express/test`                               |
-| Config mistakes          | Unknown keys and unsafe values rejected at startup; production refuses missing or short secrets and non-secure cookies.                                      | unit tests in `packages/core/test`                                  |
+| Attack                   | Mechanism                                                                                                                                                                                     | Proof                                                                                       |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| CSRF                     | Unsafe methods need a token in `x-csrf-token` (csrf-csrf, signed, bound to an anonymous browser id or your session id); cookies are `SameSite=Lax`.                                           | [csrf.test.ts](../tests/attacks/csrf.test.ts)                                               |
+| Reflected XSS            | CSP without inline scripts; HTML in input cleaned by DOMPurify; the demo's own output escaping.                                                                                               | [xss-reflected.test.ts](../tests/attacks/xss-reflected.test.ts)                             |
+| Stored XSS               | Same; stored values were cleaned on the way in.                                                                                                                                               | [xss-stored.test.ts](../tests/attacks/xss-stored.test.ts)                                   |
+| NoSQL operator injection | Keys starting with `$`, containing `.` or `[$` are refused with 400 `NOSQL_KEY_BLOCKED`.                                                                                                      | [nosql-injection.test.ts](../tests/attacks/nosql-injection.test.ts)                         |
+| Password guessing        | `authLimiter()`: 5 attempts per 15 minutes per IP, shared across all auth routes, successful attempts counted; fails closed (503) if a shared store is down (unit-tested in `store.test.ts`). | [brute-force.test.ts](../tests/attacks/brute-force.test.ts)                                 |
+| Cross-origin reads       | No CORS origin allowed by default; `*` with credentials is a config error.                                                                                                                    | [cors.test.ts](../tests/attacks/cors.test.ts)                                               |
+| Oversized bodies         | 100 kB JSON/form limits (413).                                                                                                                                                                | [oversized-body.test.ts](../tests/attacks/oversized-body.test.ts)                           |
+| Information leaks        | Generic JSON errors, no stack traces, no `X-Powered-By`, headers on errors and 404s.                                                                                                          | [info-leak.test.ts](../tests/attacks/info-leak.test.ts)                                     |
+| IDOR                     | `requireOwner()` compares the resource owner with `req.user.id` (403; missing resources 404 or 403).                                                                                          | [idor.test.ts](../tests/attacks/idor.test.ts)                                               |
+| Weak password storage    | `hashPassword()`: argon2id, m=19 MiB, t=2, p=1, length capped at 1 KiB.                                                                                                                       | [weak-storage.test.ts](../tests/attacks/weak-storage.test.ts)                               |
+| Clickjacking             | `frame-ancestors 'none'` and `X-Frame-Options: DENY`.                                                                                                                                         | unit tests: [headers.test.ts](../packages/express/test/headers.test.ts)                     |
+| Faked client IP          | `X-Forwarded-For` ignored unless `trustProxy` is set; a warning when the setting looks wrong.                                                                                                 | [brute-force.test.ts](../tests/attacks/brute-force.test.ts) (spoofed header) and unit tests |
+| JWT forgery              | One HMAC algorithm accepted (`none` and other algorithms fail); short expiry; optional issuer and audience.                                                                                   | unit tests in `packages/express/test`                                                       |
+| Config mistakes          | Unknown keys and unsafe values rejected at startup; production refuses missing or short secrets and non-secure cookies.                                                                       | unit tests in `packages/core/test`                                                          |
 
 ## Assumptions
 
@@ -84,6 +85,9 @@ Not covered at all:
 - Server-side request forgery (SSRF).
 - Leaked or weak secrets, stolen credentials, phishing.
 - Host, network, container, database and cloud configuration.
+- Prototype pollution: keys such as `__proto__` or `constructor` in request
+  bodies are not refused, so an app that deep-merges request data into its
+  own objects stays exposed.
 - Distributed or application-level denial of service; slow-request attacks.
 - Malicious or compromised dependencies beyond what `npm audit` knows.
 - Session management, account lockout, MFA, password reset flows: the

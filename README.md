@@ -17,30 +17,37 @@ protections, in the right order, built only from well-known packages.
 websec-kit does not invent cryptography or security logic. It combines
 well-known packages (`helmet`, `cors`, `express-rate-limit`, `csrf-csrf`,
 `argon2`, `jose`, `zod`, `pino` and others) in a fixed order, with safe
-defaults. It blocks the most common web attacks by default; it does not make
-an application secure on its own (see
+defaults. Some protections are automatic as soon as you call `websec()`;
+others are helpers your routes must use. It does not make an application
+secure on its own (see
 [what it does not protect against](#what-it-does-not-protect-against)).
 
 ## Quick start
 
 ```js
 const express = require("express");
-const { websec } = require("websec-kit");
+const { websec } = require("websec-kit"); // 1
 
 const app = express();
-app.use(websec());
+app.use(websec()); // 2: headers, CORS, rate limit, body limits, input checks, CSRF
 app.get("/", (req, res) => res.json({ hello: "world" }));
-app.listen(3000);
+app.listen(3000); // 3
 ```
 
 Run it with `NODE_ENV=development` on your machine. websec-kit fails closed:
 with any other `NODE_ENV` (including unset), `websec()` throws at startup
 unless `SESSION_SECRET`, `CSRF_SECRET` and `JWT_SECRET` are each set to at
-least 32 random characters. `websec init` creates a `.env.example` and the
-command to generate them. (This code block is run by `tests/docs.test.ts`.)
+least 32 random characters. websec-kit reads `process.env` only; it does not
+load `.env` files (use `node --env-file=.env app.js` or dotenv). `websec init`
+creates a `.env.example` and the command to generate the secrets. In
+PowerShell: `$env:NODE_ENV="development"; node app.js`. (This code block is
+run by `tests/docs.test.ts`, both ways: it starts in development and refuses
+to start without secrets.)
 
-For a real app, let `websec.protect()` mount everything, including the JSON
-404 and the error handler, which must come after your routes:
+This minimal form has **no error handler**: an error in a route falls back to
+Express's own handler, which shows stack traces in development. For a real
+app, let `websec.protect()` mount everything, including the JSON 404 and the
+error handler, which must come after your routes:
 
 ```js
 const app = express();
@@ -52,7 +59,8 @@ websec.protect(app, (app, security) => {
 ```
 
 Or, in an existing project, `npx websec init` (the `websec` CLI) installs
-the package, writes a commented `security.config.js` and shows where the
+the package, writes a commented `security.config.js` (`.ts` in TypeScript
+projects) and shows where the
 lines go; `websec audit` scores a project and, optionally, a server you own.
 Package details: [websec-kit](./packages/express/README.md),
 [@websec-kit/frontend](./packages/frontend/README.md),
@@ -60,22 +68,26 @@ Package details: [websec-kit](./packages/express/README.md),
 
 ## What it protects against
 
-Each line is proven by an attack test that exploits the deliberately
-vulnerable demo app and fails against the same app protected by websec-kit.
+"Automatic" means `app.use(websec())` is enough; "you add" means a route or
+the app must use a helper. The test column links the proof: an attack test
+that exploits the deliberately vulnerable demo app and fails against the same
+app protected by websec-kit, or, where noted, unit tests.
 
-| Attack                                      | Default protection                                                                 | Test                                                                                             |
-| ------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Cross-site request forgery                  | `csrf-csrf` double-submit tokens on every unsafe method, `SameSite=Lax` cookies    | [csrf](./tests/attacks/csrf.test.ts)                                                             |
-| Reflected and stored XSS                    | Strict CSP (no inline script), input HTML sanitized with DOMPurify                 | [reflected](./tests/attacks/xss-reflected.test.ts), [stored](./tests/attacks/xss-stored.test.ts) |
-| NoSQL operator injection (`{"$gt": ""}`)    | Keys starting with `$` or containing `.` are refused (400)                         | [nosql-injection](./tests/attacks/nosql-injection.test.ts)                                       |
-| Password guessing                           | 5 attempts per 15 minutes on auth routes (`authLimiter()`), 100/15 min globally    | [brute-force](./tests/attacks/brute-force.test.ts)                                               |
-| Cross-origin reads with cookies             | CORS allows no origin until you list one; never `*` with credentials               | [cors](./tests/attacks/cors.test.ts)                                                             |
-| Memory-exhaustion bodies                    | JSON and form bodies over 100 kB get 413                                           | [oversized-body](./tests/attacks/oversized-body.test.ts)                                         |
-| Stack traces and version leaks              | Generic JSON errors, no `X-Powered-By`, headers on every response including errors | [info-leak](./tests/attacks/info-leak.test.ts)                                                   |
-| Reading another user's data (IDOR)          | Only where your route uses `requireOwner()`                                        | [idor](./tests/attacks/idor.test.ts)                                                             |
-| Weak password storage                       | `hashPassword()`: argon2id with OWASP's parameters                                 | [weak-storage](./tests/attacks/weak-storage.test.ts)                                             |
-| Clickjacking, MIME sniffing, referrer leaks | `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff`, `no-referrer`        | [info-leak](./tests/attacks/info-leak.test.ts)                                                   |
-| Faked client IPs dodging the rate limit     | `X-Forwarded-For` ignored unless you set `trustProxy`                              | (unit tests in `packages/express`)                                                               |
+| Attack                                      | Protection                                                                                                  | Automatic?                                           | Test                                                                                             |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Cross-site request forgery                  | `csrf-csrf` double-submit tokens on every unsafe method, `SameSite=Lax` cookies                             | yes                                                  | [csrf](./tests/attacks/csrf.test.ts)                                                             |
+| Reflected and stored XSS                    | Strict CSP (no inline script), input HTML sanitized with DOMPurify; your templates must still encode output | yes                                                  | [reflected](./tests/attacks/xss-reflected.test.ts), [stored](./tests/attacks/xss-stored.test.ts) |
+| NoSQL operator injection (`{"$gt": ""}`)    | Keys starting with `$` or containing `.` are refused (400)                                                  | yes, for bodies websec parses                        | [nosql-injection](./tests/attacks/nosql-injection.test.ts)                                       |
+| Password guessing                           | 5 attempts per 15 minutes on routes using `authLimiter()`                                                   | you add                                              | [brute-force](./tests/attacks/brute-force.test.ts)                                               |
+| Request floods from one IP                  | 100 requests per 15 minutes per IP                                                                          | yes                                                  | unit tests ([rateLimit](./packages/express/test/rateLimit.test.ts))                              |
+| Cross-origin reads with cookies             | CORS sends no allow headers until you list an origin (the browser enforces it); never `*` with credentials  | yes                                                  | [cors](./tests/attacks/cors.test.ts)                                                             |
+| Memory-exhaustion bodies                    | JSON and form bodies over 100 kB get 413                                                                    | yes                                                  | [oversized-body](./tests/attacks/oversized-body.test.ts)                                         |
+| Version leaks, missing headers on errors    | No `X-Powered-By`; security headers on every response, including errors and 404s                            | yes                                                  | [info-leak](./tests/attacks/info-leak.test.ts)                                                   |
+| Stack traces in error pages                 | Generic JSON errors                                                                                         | you add `errorHandler()` (or use `websec.protect()`) | [info-leak](./tests/attacks/info-leak.test.ts)                                                   |
+| Reading another user's data (IDOR)          | `requireOwner()`                                                                                            | you add                                              | [idor](./tests/attacks/idor.test.ts)                                                             |
+| Weak password storage                       | `hashPassword()`: argon2id with OWASP's parameters                                                          | you add                                              | [weak-storage](./tests/attacks/weak-storage.test.ts)                                             |
+| Clickjacking, MIME sniffing, referrer leaks | `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff`, `no-referrer`                                 | yes                                                  | unit tests ([headers](./packages/express/test/headers.test.ts))                                  |
+| Faked client IPs dodging the rate limit     | `X-Forwarded-For` ignored unless you set `trustProxy`                                                       | yes                                                  | [brute-force](./tests/attacks/brute-force.test.ts)                                               |
 
 The SQL injection test ([sql-injection](./tests/attacks/sql-injection.test.ts))
 also passes against the protected app, but **because that app uses
@@ -107,6 +119,9 @@ Be clear about these before relying on it:
   limits (no protection against distributed floods or slow requests).
 - **Output encoding.** Input sanitizing is a second line of defence; your
   templates must still encode output for HTML, attributes, URLs and scripts.
+- **Prototype pollution.** Request bodies may contain keys such as
+  `__proto__` or `constructor`; websec-kit does not refuse them. Never
+  deep-merge request data into your own objects.
 - **Some headers are not set:** `Permissions-Policy` and
   `Cross-Origin-Embedder-Policy` (see [docs/threat-model.md](./docs/threat-model.md)).
 
@@ -130,8 +145,10 @@ flowchart TD
 
 In words: requests are identified and logged first, so every later step can
 log with the request id; headers go on before anything can fail, so even
-errors carry them; foreign origins and floods are refused before any body is
-parsed; input is cleaned before CSRF and your routes see it; the error
+errors carry them; CORS answers and floods are handled before any body is
+parsed (CORS only decides the response headers: the browser enforces them,
+and CSRF stops forged unsafe requests); input is cleaned before CSRF and your
+routes see it; the error
 handler goes last, because Express only sends errors to handlers added after
 the route.
 
@@ -147,6 +164,7 @@ From [docs/results.md](./docs/results.md), generated by running the real
 | high findings     | 3                       | 0                     |
 | medium findings   | 4                       | 1                     |
 | low findings      | 3                       | 1                     |
+| checks skipped    | 3                       | 3                     |
 
 The score measures what `websec audit` can see from outside and in the
 code; it is not a security rating.
@@ -157,18 +175,18 @@ code; it is not a security rating.
 qualifies. "Partial" means websec-kit covers part of it by default or gives
 you a helper you must use.
 
-| Category                                       | Coverage    | What covers it                                                                                                                      |
-| ---------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| A01 Broken Access Control                      | Partial     | CSRF tokens, strict CORS by default; `requireAuth()` / `requireOwner()` and `access.missingResourceStatus`, only where you use them |
-| A02 Cryptographic Failures                     | Partial     | HSTS, Secure/HttpOnly/`__Host-` cookies, argon2id passwords, one JWT algorithm, required secret length                              |
-| A03 Injection                                  | Partial     | NoSQL operator keys refused, HTML sanitizing, CSP against XSS, `validate()`; **not** SQL built from strings                         |
-| A04 Insecure Design                            | Not covered | Design is yours; the [threat model](./docs/threat-model.md) shows how this project approached it                                    |
-| A05 Security Misconfiguration                  | Partial     | Secure defaults, config validated at startup (unknown keys refused), fail-closed `NODE_ENV`, security headers, no stack traces      |
-| A06 Vulnerable and Outdated Components         | Partial     | `websec audit` runs `npm audit`; you still have to update                                                                           |
-| A07 Identification and Authentication Failures | Partial     | Auth rate limit, `hashPassword()` / `verifyPassword()`, short-lived JWTs; no session management, MFA or account lockout             |
-| A08 Software and Data Integrity Failures       | Not covered | Nothing in your app; this repository's own releases use npm provenance and signature checks                                         |
-| A09 Security Logging and Monitoring Failures   | Partial     | pino logs with request ids, redacted credentials and a reason for every blocked request; no alerting or log storage                 |
-| A10 Server-Side Request Forgery                | Not covered | Validate outgoing URLs yourself                                                                                                     |
+| Category                                       | Coverage    | What covers it                                                                                                                                           |
+| ---------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A01 Broken Access Control                      | Partial     | CSRF tokens, strict CORS by default; `requireAuth()` / `requireOwner()` and `access.missingResourceStatus`, only where you use them                      |
+| A02 Cryptographic Failures                     | Partial     | HSTS, Secure/HttpOnly/`__Host-` cookies, argon2id passwords, one JWT algorithm, required secret length                                                   |
+| A03 Injection                                  | Partial     | NoSQL operator keys refused, HTML sanitizing, CSP against XSS, `validate()`; **not** SQL built from strings                                              |
+| A04 Insecure Design                            | Not covered | Design is yours; the [threat model](./docs/threat-model.md) shows how this project approached it                                                         |
+| A05 Security Misconfiguration                  | Partial     | Secure defaults, config validated at startup (unknown keys refused), fail-closed `NODE_ENV`, security headers, no stack traces                           |
+| A06 Vulnerable and Outdated Components         | Partial     | Only if you run `websec audit` (it runs `npm audit` when there is a lockfile); you still have to update                                                  |
+| A07 Identification and Authentication Failures | Partial     | Auth rate limit, `hashPassword()` / `verifyPassword()`, short-lived JWTs; no session management, MFA or account lockout                                  |
+| A08 Software and Data Integrity Failures       | Not covered | Nothing in your app (keys like `__proto__` in request bodies are not refused); this repository's own releases use npm provenance and signature checks    |
+| A09 Security Logging and Monitoring Failures   | Partial     | pino logs with request ids, redacted credentials and a reason code for most blocked requests (the rest are logged by status); no alerting or log storage |
+| A10 Server-Side Request Forgery                | Not covered | Validate outgoing URLs yourself                                                                                                                          |
 
 ## Configuration reference
 
@@ -252,7 +270,7 @@ such as `staging` count as production. In production every name in
 | `bodyLimit.json`       | `"100kb"` | Largest JSON body (larger gets 413).         |
 | `bodyLimit.urlencoded` | `"100kb"` | Largest form body.                           |
 
-### `cookies` (used by `secureCookie()` and the CSRF cookie)
+### `cookies` (used by `secureCookie()`; the CSRF cookies use only `sameSite`, `secure` and the prefix)
 
 | Option               | Default   | Meaning                                                                            |
 | -------------------- | --------- | ---------------------------------------------------------------------------------- |
@@ -297,15 +315,15 @@ such as `staging` count as production. In production every name in
 
 ### `logging` (pino)
 
-| Option                         | Default                                             | Meaning                                                                     |
-| ------------------------------ | --------------------------------------------------- | --------------------------------------------------------------------------- |
-| `logging.enabled`              | `true`                                              | Log requests and blocked requests.                                          |
-| `logging.level`                | `"info"`                                            | pino level, or `"silent"`.                                                  |
-| `logging.redact`               | passwords, tokens, secrets, auth and cookie headers | pino paths never written to logs.                                           |
-| `logging.requestIdHeader`      | `"x-request-id"`                                    | Response header carrying the request id (and the incoming one, if trusted). |
-| `logging.trustRequestIdHeader` | `false`                                             | Reuse an incoming request id (attacker-controlled).                         |
-| `logging.logBlocked`           | `true`                                              | Log every blocked request with a reason code.                               |
-| `logging.logger`               | none                                                | An existing pino logger to reuse.                                           |
+| Option                         | Default                                             | Meaning                                                                                                                            |
+| ------------------------------ | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `logging.enabled`              | `true`                                              | Log requests and blocked requests.                                                                                                 |
+| `logging.level`                | `"info"`                                            | pino level, or `"silent"`.                                                                                                         |
+| `logging.redact`               | passwords, tokens, secrets, auth and cookie headers | pino paths never written to logs.                                                                                                  |
+| `logging.requestIdHeader`      | `"x-request-id"`                                    | Response header carrying the request id (and the incoming one, if trusted).                                                        |
+| `logging.trustRequestIdHeader` | `false`                                             | Reuse an incoming request id (attacker-controlled).                                                                                |
+| `logging.logBlocked`           | `true`                                              | Log blocked requests with a reason code (body-size, store-failure and not-found responses are logged by pino-http by status only). |
+| `logging.logger`               | none                                                | An existing pino logger to reuse.                                                                                                  |
 
 ### Other sections
 
@@ -354,9 +372,16 @@ From `@websec-kit/frontend` (browser, and Node with jsdom): `sanitizeHtml`,
   configure for CORS.
 - API on another origin: `websec({ cors: { origins: ["https://app.example.com"], credentials: true } })`.
 - Mount `security.csrfRoute()` (e.g. at `/csrf-token`) and call the API with
-  `createSecureFetch({ csrfEndpoint: "/csrf-token" })` from
-  `@websec-kit/frontend`: it fetches the token, sends it as `x-csrf-token`
-  on unsafe methods, and only sends cookies to allowed origins.
+  `createSecureFetch` from `@websec-kit/frontend`. Same origin:
+  `createSecureFetch({ csrfEndpoint: "/csrf-token" })`. API on another
+  origin: `createSecureFetch({ csrfEndpoint: "https://api.example.com/csrf-token", allowedOrigins: ["https://api.example.com"] })`.
+  It fetches the token, sends it as `x-csrf-token` on unsafe methods (only to
+  the token's own origin), and refuses requests to any origin not listed.
+- The CSRF and session cookies are `SameSite=Lax`, so a cross-origin API
+  works when the app and API are on the same site (for example
+  `app.example.com` and `api.example.com`). On different sites the browser
+  won't send them; that needs `cookies.sameSite: "none"` (secure cookies
+  only), which weakens the CSRF layering, so prefer one site.
 - React already escapes `{text}`; use `sanitizeHtml()` only with
   `dangerouslySetInnerHTML`.
 - The default CSP allows scripts only from your origin: build tools that

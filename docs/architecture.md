@@ -10,17 +10,16 @@ flowchart LR
   frontend["@websec-kit/frontend<br/>browser helpers"]
   cli["websec (CLI)<br/>init + audit"]
   core --> express
-  core -. bundled at build time .-> cli
   cli -. installs into your project .-> express
   frontend -. talks to (CSRF token, cookies) .-> express
 ```
 
-| Package                | Depends on                                                                                                                                                                      | Used by                            |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| `@websec-kit/core`     | `zod`                                                                                                                                                                           | `websec-kit`; bundled into the CLI |
-| `websec-kit`           | `@websec-kit/core`, `helmet`, `cors`, `express-rate-limit`, `csrf-csrf`, `cookie-parser`, `hpp`, `dompurify`, `jsdom`, `argon2`, `jose`, `pino`, `pino-http`; Express as a peer | your server                        |
-| `@websec-kit/frontend` | `dompurify`, `jsdom` (Node build only)                                                                                                                                          | your browser code (or SSR)         |
-| `websec`               | `commander` (core is bundled in, so it never pulls in the server packages)                                                                                                      | you, on the command line or in CI  |
+| Package                | Depends on                                                                                                                                                                      | Used by                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `@websec-kit/core`     | `zod`                                                                                                                                                                           | `websec-kit` (the CLI test suite also uses it) |
+| `websec-kit`           | `@websec-kit/core`, `helmet`, `cors`, `express-rate-limit`, `csrf-csrf`, `cookie-parser`, `hpp`, `dompurify`, `jsdom`, `argon2`, `jose`, `pino`, `pino-http`; Express as a peer | your server                                    |
+| `@websec-kit/frontend` | `dompurify`, `jsdom` (always installed; only the Node build imports it)                                                                                                         | your browser code (or SSR)                     |
+| `websec`               | `commander` only (no websec package at runtime: `init` installs `websec-kit` into your project)                                                                                 | you, on the command line or in CI              |
 
 The four packages always share one version (changesets `fixed` group),
 because `websec init` installs the exactly matching `websec-kit`.
@@ -55,15 +54,18 @@ function that sends blocked requests one JSON error shape
 
 ## Why the middleware order is fixed
 
-`packages/express/src/instance.ts` builds the array; each step's file starts
-with a "WHY HERE" comment. In short:
+`packages/express/src/instance.ts` builds the array; most step files explain
+their place in a "WHY HERE" comment. In short:
 
 1. **Request context** (pino-http, request id, `trust proxy`) first, so
    every later step can log with the request id and the rate limiter sees
    the real client IP.
 2. **Security headers** (helmet) before anything can fail, so 403, 413,
    429 and 500 responses carry them too.
-3. **CORS** before work is done for a foreign origin.
+3. **CORS** before any body is parsed: preflights are answered and ended
+   here, and other requests get allow headers only for listed origins.
+   CORS doesn't block a request on the server; the browser enforces it by
+   withholding the response, and CSRF stops forged unsafe requests.
 4. **Global rate limit** before bodies are parsed, so a flood is cheap to
    refuse.
 5. **Body parsers** with size limits (413 when too large).
@@ -101,19 +103,21 @@ Each dependency is pinned to an exact version; Dependabot proposes updates.
 `@websec-kit/frontend` has two builds of the same source, chosen by the
 `node` export condition: the browser build uses the page's `window` and
 never imports jsdom; the Node build (for server-side rendering and tests)
-creates a private jsdom window. Under Trusted Types it uses its own policy
+uses a global `window` if the process already has one, and otherwise creates
+a private jsdom window on first use. Under Trusted Types it uses its own policy
 (`websec-sanitize`) so sanitized HTML can still be assigned.
 
 ## CLI
 
 - `websec init` detects the project (module type, TypeScript, package
   manager, entry file), asks before installing, writes a commented
-  `security.config.js` and `.env.example`, and never overwrites or edits an
+  `security.config.js` (`.ts` for TypeScript) and `.env.example`, and never overwrites or edits an
   existing file without a yes.
 - `websec audit` runs static checks on the code (missing protections,
   hard-coded secrets, `eval`, SQL built from strings, `.env` handling,
   `NODE_ENV`, `npm audit`) and, with `--url`, live checks against a running
-  server (headers, cookies, CORS, error leaks, a short rate-limit burst). The
+  server (headers, cookies, CORS, error leaks, HTTPS redirect, a short
+  rate-limit burst). The
   score is a sum of checks, not a security rating.
 
 ## Build, test and release
