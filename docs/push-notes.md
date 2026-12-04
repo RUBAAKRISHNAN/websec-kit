@@ -87,3 +87,9 @@ https://github.com/RUBAAKRISHNAN/websec-kit.git, `git push -u origin main`,
 - Expected problems that did not occur: lockfile Linux optional packages,
   `node:sqlite` on Node 24, pinned digests/SHAs, gitleaks licence, Semgrep
   config, CodeQL (the repository is public, so it ran).
+
+### Second run (`f93a79b`, after the runner fix)
+
+CI: Node 22 and Node 24 **success**. Security: every job **success**
+except ZAP baseline (protected app), still exit 2 (a WARN alert); the
+alert name is in the job log, which needs a signed-in account to read.
