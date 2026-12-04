@@ -121,6 +121,7 @@ its own job, so one failure never hides another.
 2. Replace the placeholders:
    - `OWNER/REPO` in the CI badge in `README.md`;
    - `@OWNER` in `.github/CODEOWNERS`.
+   - `OWNER/REPO` in `.github/ISSUE_TEMPLATE/config.yml`.
 3. Settings → Code security: turn on **Dependabot alerts**, **Dependabot
    security updates**, **Private vulnerability reporting** and, for a public
    repository, **Secret scanning** and **Push protection**.

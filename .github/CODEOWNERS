@@ -1,0 +1,11 @@
+# Code owners are asked to review every pull request that touches their files.
+# Replace @OWNER with your GitHub username (or a team such as @org/security).
+
+# Everything
+* @OWNER
+
+# Changes here affect what runs in CI, what gets published, and how secrets
+# and permissions are handled: always review them.
+/.github/ @OWNER
+/.changeset/ @OWNER
+/SECURITY.md @OWNER

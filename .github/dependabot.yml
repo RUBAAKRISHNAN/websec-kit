@@ -1,0 +1,51 @@
+# Dependabot: weekly version updates for npm and GitHub Actions.
+#
+# Security updates are separate: they are switched on in the repository
+# settings (Settings -> Code security -> Dependabot security updates), are
+# opened immediately as their own pull requests, and are not grouped or
+# delayed by anything below (groups apply to version updates only, and the
+# cooldown never applies to security updates).
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    # Wait a week before proposing a newly released version: most hijacked or
+    # broken releases are found and pulled within days.
+    cooldown:
+      default-days: 7
+    # Keep exact pins (the project pins every dependency exactly).
+    versioning-strategy: increase
+    groups:
+      # One pull request for all dev-dependency updates...
+      dev-dependencies:
+        applies-to: version-updates
+        dependency-type: development
+      # ...and one for everything that ships to users.
+      production-dependencies:
+        applies-to: version-updates
+        dependency-type: production
+    commit-message:
+      prefix: "deps"
+      prefix-development: "deps-dev"
+
+  # Keeps the SHA-pinned actions up to date (Dependabot updates the SHA and
+  # the version comment together).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        applies-to: version-updates
+        patterns: ["*"]
+    commit-message:
+      prefix: "ci"
