@@ -1,19 +1,441 @@
 # websec-kit
 
-<!-- Replace OWNER/REPO with your GitHub user and repository name. -->
+<!--
+  Badges. Replace OWNER/REPO with your GitHub user and repository name.
+  The npm badge says "not found" until the first release is published.
+-->
 
 [![CI](https://github.com/OWNER/REPO/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/websec-kit)](https://www.npmjs.com/package/websec-kit)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
-Strong-default security middleware for Node.js/Express: one call, one config,
-proven packages underneath.
+Strong-default security middleware for Express: one call adds the common web
+protections, in the right order, built only from well-known packages.
 
-> **Status:** early development. Not published yet.
+> **Status:** early development. Not published to npm yet.
 
 websec-kit does not invent cryptography or security logic. It combines
 well-known packages (`helmet`, `cors`, `express-rate-limit`, `csrf-csrf`,
-`argon2`, `jose`, `zod`, `pino` and others) in the right order, with safe
-defaults. It protects against the most common web attacks by default; it does
-not make an application "unhackable".
+`argon2`, `jose`, `zod`, `pino` and others) in a fixed order, with safe
+defaults. It blocks the most common web attacks by default; it does not make
+an application secure on its own (see
+[what it does not protect against](#what-it-does-not-protect-against)).
+
+## Quick start
+
+```js
+const express = require("express");
+const { websec } = require("websec-kit");
+
+const app = express();
+app.use(websec());
+app.get("/", (req, res) => res.json({ hello: "world" }));
+app.listen(3000);
+```
+
+Run it with `NODE_ENV=development` on your machine. websec-kit fails closed:
+with any other `NODE_ENV` (including unset), `websec()` throws at startup
+unless `SESSION_SECRET`, `CSRF_SECRET` and `JWT_SECRET` are each set to at
+least 32 random characters. `websec init` creates a `.env.example` and the
+command to generate them. (This code block is run by `tests/docs.test.ts`.)
+
+For a real app, let `websec.protect()` mount everything, including the JSON
+404 and the error handler, which must come after your routes:
+
+```js
+const app = express();
+websec.protect(app, (app, security) => {
+  app.get("/csrf-token", security.csrfRoute()); // browsers fetch a CSRF token here
+  app.post("/login", security.authLimiter(), login); // 5 attempts per 15 minutes
+  app.get("/notes/:id", security.requireAuth(verify), security.requireOwner(ownerOf), show);
+});
+```
+
+Or, in an existing project, `npx websec init` (the `websec` CLI) installs
+the package, writes a commented `security.config.js` and shows where the
+lines go; `websec audit` scores a project and, optionally, a server you own.
+Package details: [websec-kit](./packages/express/README.md),
+[@websec-kit/frontend](./packages/frontend/README.md),
+[websec CLI](./packages/cli/README.md).
+
+## What it protects against
+
+Each line is proven by an attack test that exploits the deliberately
+vulnerable demo app and fails against the same app protected by websec-kit.
+
+| Attack                                      | Default protection                                                                 | Test                                                                                             |
+| ------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Cross-site request forgery                  | `csrf-csrf` double-submit tokens on every unsafe method, `SameSite=Lax` cookies    | [csrf](./tests/attacks/csrf.test.ts)                                                             |
+| Reflected and stored XSS                    | Strict CSP (no inline script), input HTML sanitized with DOMPurify                 | [reflected](./tests/attacks/xss-reflected.test.ts), [stored](./tests/attacks/xss-stored.test.ts) |
+| NoSQL operator injection (`{"$gt": ""}`)    | Keys starting with `$` or containing `.` are refused (400)                         | [nosql-injection](./tests/attacks/nosql-injection.test.ts)                                       |
+| Password guessing                           | 5 attempts per 15 minutes on auth routes (`authLimiter()`), 100/15 min globally    | [brute-force](./tests/attacks/brute-force.test.ts)                                               |
+| Cross-origin reads with cookies             | CORS allows no origin until you list one; never `*` with credentials               | [cors](./tests/attacks/cors.test.ts)                                                             |
+| Memory-exhaustion bodies                    | JSON and form bodies over 100 kB get 413                                           | [oversized-body](./tests/attacks/oversized-body.test.ts)                                         |
+| Stack traces and version leaks              | Generic JSON errors, no `X-Powered-By`, headers on every response including errors | [info-leak](./tests/attacks/info-leak.test.ts)                                                   |
+| Reading another user's data (IDOR)          | Only where your route uses `requireOwner()`                                        | [idor](./tests/attacks/idor.test.ts)                                                             |
+| Weak password storage                       | `hashPassword()`: argon2id with OWASP's parameters                                 | [weak-storage](./tests/attacks/weak-storage.test.ts)                                             |
+| Clickjacking, MIME sniffing, referrer leaks | `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff`, `no-referrer`        | [info-leak](./tests/attacks/info-leak.test.ts)                                                   |
+| Faked client IPs dodging the rate limit     | `X-Forwarded-For` ignored unless you set `trustProxy`                              | (unit tests in `packages/express`)                                                               |
+
+The SQL injection test ([sql-injection](./tests/attacks/sql-injection.test.ts))
+also passes against the protected app, but **because that app uses
+parameterized queries**, not because of websec-kit.
+
+## What it does NOT protect against
+
+Be clear about these before relying on it:
+
+- **Broken access-control logic.** `requireAuth()` and `requireOwner()` only
+  run where you put them. A route without them is open
+  ([limits test](./tests/attacks/limits.test.ts)).
+- **Business-logic flaws:** negative quantities, skipping a payment step,
+  reusing a coupon. No middleware knows your rules.
+- **SQL built by string concatenation.** Input can pass every check and
+  still break a concatenated query
+  ([limits test](./tests/attacks/limits.test.ts)). Use parameterized
+  queries. `websec audit` only flags likely spots.
+- **Leaked secrets.** If `JWT_SECRET` or a database password leaks, attackers
+  can forge tokens. websec-kit checks secrets are present and long, not that
+  they are secret.
+- **Hosting and server hardening:** TLS configuration, firewalls, OS patches,
+  container and cloud permissions, database exposure.
+- **Phishing and social engineering**, and stolen credentials used
+  correctly.
+- **Compromised dependencies** (yours or ours) beyond what `npm audit`
+  reports.
+- **Denial of service** beyond simple per-IP rate limits and body size
+  limits (no protection against distributed floods or slow requests).
+- **Output encoding.** Input sanitizing is a second line of defence; your
+  templates must still encode output for HTML, attributes, URLs and scripts.
+- **Some headers are not set:** `Permissions-Policy` and
+  `Cross-Origin-Embedder-Policy` (see [docs/threat-model.md](./docs/threat-model.md)).
+
+## Middleware order
+
+`websec()` returns an array of middleware that always runs in this order;
+the reasons are in [docs/architecture.md](./docs/architecture.md).
+
+```mermaid
+flowchart TD
+  A["1. Request context: request id, logger, trust proxy"] --> B["2. Security headers (helmet)"]
+  B --> C["3. CORS"]
+  C --> D["4. Global rate limit"]
+  D --> E["5. Body parsers (size limits)"]
+  E --> F["6. Cookie parser"]
+  F --> G["7. Parameter pollution (hpp), NoSQL key blocker, HTML sanitizer"]
+  G --> H["8. CSRF check"]
+  H --> I["9. Your routes"]
+  I --> J["10. notFound() then errorHandler()"]
+```
+
+In words: requests are identified and logged first, so every later step can
+log with the request id; headers go on before anything can fail, so even
+errors carry them; foreign origins and floods are refused before any body is
+parsed; input is cleaned before CSRF and your routes see it; the error
+handler goes last, because Express only sends errors to handlers added after
+the route.
+
+## Results: the demo apps before and after
+
+From [docs/results.md](./docs/results.md), generated by running the real
+`websec audit` against both demo apps (`npm run demo:results`):
+
+|                   | vulnerable-app (before) | protected-app (after) |
+| ----------------- | ----------------------- | --------------------- |
+| **Score**         | **24/100**              | **93/100**            |
+| critical findings | 1                       | 0                     |
+| high findings     | 3                       | 0                     |
+| medium findings   | 4                       | 1                     |
+| low findings      | 3                       | 1                     |
+
+The score measures what `websec audit` can see from outside and in the
+code; it is not a security rating.
+
+## OWASP Top 10 (2021) coverage
+
+"Full" would mean the category is handled without any work from you; no row
+qualifies. "Partial" means websec-kit covers part of it by default or gives
+you a helper you must use.
+
+| Category                                       | Coverage    | What covers it                                                                                                                      |
+| ---------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| A01 Broken Access Control                      | Partial     | CSRF tokens, strict CORS by default; `requireAuth()` / `requireOwner()` and `access.missingResourceStatus`, only where you use them |
+| A02 Cryptographic Failures                     | Partial     | HSTS, Secure/HttpOnly/`__Host-` cookies, argon2id passwords, one JWT algorithm, required secret length                              |
+| A03 Injection                                  | Partial     | NoSQL operator keys refused, HTML sanitizing, CSP against XSS, `validate()`; **not** SQL built from strings                         |
+| A04 Insecure Design                            | Not covered | Design is yours; the [threat model](./docs/threat-model.md) shows how this project approached it                                    |
+| A05 Security Misconfiguration                  | Partial     | Secure defaults, config validated at startup (unknown keys refused), fail-closed `NODE_ENV`, security headers, no stack traces      |
+| A06 Vulnerable and Outdated Components         | Partial     | `websec audit` runs `npm audit`; you still have to update                                                                           |
+| A07 Identification and Authentication Failures | Partial     | Auth rate limit, `hashPassword()` / `verifyPassword()`, short-lived JWTs; no session management, MFA or account lockout             |
+| A08 Software and Data Integrity Failures       | Not covered | Nothing in your app; this repository's own releases use npm provenance and signature checks                                         |
+| A09 Security Logging and Monitoring Failures   | Partial     | pino logs with request ids, redacted credentials and a reason for every blocked request; no alerting or log storage                 |
+| A10 Server-Side Request Forgery                | Not covered | Validate outgoing URLs yourself                                                                                                     |
+
+## Configuration reference
+
+Pass any subset to `websec(config)`; everything left out keeps its secure
+default. The config is checked at startup: an unknown key (for example a
+typo) or an unsafe value throws a clear error. Turning a protection off
+needs an explicit `enabled: false`. The defaults and the reason for each are
+in [`packages/core/src/defaults.ts`](./packages/core/src/defaults.ts).
+
+**Strict mode.** Production rules apply unless `NODE_ENV` is exactly
+`development` or `test` (case and spaces ignored); unset or unknown values
+such as `staging` count as production. In production every name in
+`env.requiredSecrets` must be set in the environment and at least
+`env.minSecretLength` characters long.
+
+### `headers` (helmet)
+
+| Option                                                             | Default               | Meaning                                                                    |
+| ------------------------------------------------------------------ | --------------------- | -------------------------------------------------------------------------- |
+| `headers.enabled`                                                  | `true`                | Send the security headers below.                                           |
+| `headers.contentSecurityPolicy.enabled`                            | `true`                | Send a Content-Security-Policy.                                            |
+| `headers.contentSecurityPolicy.reportOnly`                         | `false`               | Only report violations instead of blocking.                                |
+| `headers.contentSecurityPolicy.directives`                         | see below             | Any CSP directive in camelCase; `null` removes one (except `defaultSrc`).  |
+| `headers.contentSecurityPolicy.directives.defaultSrc`              | `["'self'"]`          | Fallback for most other directives. Cannot be removed.                     |
+| `headers.contentSecurityPolicy.directives.scriptSrc`               | `["'self'"]`          | No inline or third-party scripts (use `cspNonce()` for one inline script). |
+| `headers.contentSecurityPolicy.directives.scriptSrcAttr`           | `["'none'"]`          | No inline event handlers such as `onclick`.                                |
+| `headers.contentSecurityPolicy.directives.styleSrc`                | `["'self'"]`          | No inline styles.                                                          |
+| `headers.contentSecurityPolicy.directives.imgSrc`                  | `["'self'", "data:"]` | Images from this site and `data:` URLs.                                    |
+| `headers.contentSecurityPolicy.directives.objectSrc`               | `["'none'"]`          | No plugins.                                                                |
+| `headers.contentSecurityPolicy.directives.baseUri`                 | `["'self'"]`          | An injected `<base>` can't redirect relative URLs.                         |
+| `headers.contentSecurityPolicy.directives.frameAncestors`          | `["'none'"]`          | No site may frame this one (clickjacking).                                 |
+| `headers.contentSecurityPolicy.directives.formAction`              | `["'self'"]`          | Forms submit only to this site.                                            |
+| `headers.contentSecurityPolicy.directives.upgradeInsecureRequests` | `[]` (on)             | Load `http://` sub-resources over HTTPS.                                   |
+| `headers.strictTransportSecurity.enabled`                          | `true`                | Send HSTS.                                                                 |
+| `headers.strictTransportSecurity.maxAge`                           | `31536000`            | One year, in seconds.                                                      |
+| `headers.strictTransportSecurity.includeSubDomains`                | `true`                | Covers subdomains too.                                                     |
+| `headers.strictTransportSecurity.preload`                          | `false`               | Opt in to the preload list (hard to undo).                                 |
+| `headers.xContentTypeOptions`                                      | `true`                | `nosniff`.                                                                 |
+| `headers.xFrameOptions.enabled`                                    | `true`                | Legacy clickjacking header.                                                |
+| `headers.xFrameOptions.action`                                     | `"deny"`              | `"deny"` or `"sameorigin"`.                                                |
+| `headers.referrerPolicy.enabled`                                   | `true`                | Send Referrer-Policy.                                                      |
+| `headers.referrerPolicy.policy`                                    | `"no-referrer"`       | Any standard Referrer-Policy value.                                        |
+| `headers.crossOriginOpenerPolicy`                                  | `"same-origin"`       | Isolates the window from pages it opens.                                   |
+| `headers.crossOriginResourcePolicy`                                | `"same-origin"`       | `"same-origin"`, `"same-site"` or `"cross-origin"`.                        |
+| `headers.xPoweredBy`                                               | `false`               | `false` removes `X-Powered-By: Express`.                                   |
+
+### `cors`
+
+| Option                | Default                          | Meaning                                                                                            |
+| --------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `cors.enabled`        | `true`                           | Apply the CORS policy (off = the `cors` step is not mounted).                                      |
+| `cors.origins`        | `[]`                             | Exact origins allowed, e.g. `"https://app.example.com"`. `"*"` only alone and without credentials. |
+| `cors.credentials`    | `false`                          | Allow cookies on cross-origin requests from the listed origins.                                    |
+| `cors.methods`        | `GET HEAD POST PUT PATCH DELETE` | Allowed methods.                                                                                   |
+| `cors.allowedHeaders` | `Content-Type, X-CSRF-Token`     | Allowed request headers.                                                                           |
+| `cors.maxAge`         | `600`                            | Seconds a browser may cache a preflight answer.                                                    |
+
+### `rateLimit` (express-rate-limit)
+
+| Option                                        | Default       | Meaning                                                                                                      |
+| --------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------ |
+| `rateLimit.enabled`                           | `true`        | Master switch for both limiters.                                                                             |
+| `rateLimit.global.enabled`                    | `true`        | Limit every request per client IP.                                                                           |
+| `rateLimit.global.windowMs`                   | `900000`      | 15 minutes.                                                                                                  |
+| `rateLimit.global.limit`                      | `100`         | Requests per window.                                                                                         |
+| `rateLimit.global.onStoreError`               | `"allow"`     | If a shared store fails: let requests through (logged).                                                      |
+| `rateLimit.authRoutes.enabled`                | `true`        | Enable `authLimiter()`.                                                                                      |
+| `rateLimit.authRoutes.windowMs`               | `900000`      | 15 minutes.                                                                                                  |
+| `rateLimit.authRoutes.limit`                  | `5`           | Attempts per window, shared by every route using `authLimiter()`.                                            |
+| `rateLimit.authRoutes.skipSuccessfulRequests` | `false`       | Successful logins still count.                                                                               |
+| `rateLimit.authRoutes.onStoreError`           | `"block"`     | If a shared store fails: refuse with 503.                                                                    |
+| `rateLimit.standardHeaders`                   | `"draft-8"`   | The `RateLimit` header format (`true`, `false` or a draft).                                                  |
+| `rateLimit.legacyHeaders`                     | `false`       | Old `X-RateLimit-*` headers.                                                                                 |
+| `rateLimit.store`                             | none (memory) | A **function** returning a new store (e.g. Redis), called once per limiter, so several servers share counts. |
+
+### `bodyLimit`
+
+| Option                 | Default   | Meaning                                      |
+| ---------------------- | --------- | -------------------------------------------- |
+| `bodyLimit.enabled`    | `true`    | Parse JSON and form bodies with size limits. |
+| `bodyLimit.json`       | `"100kb"` | Largest JSON body (larger gets 413).         |
+| `bodyLimit.urlencoded` | `"100kb"` | Largest form body.                           |
+
+### `cookies` (used by `secureCookie()` and the CSRF cookie)
+
+| Option               | Default   | Meaning                                                                            |
+| -------------------- | --------- | ---------------------------------------------------------------------------------- |
+| `cookies.enabled`    | `true`    | Accepted but currently has no effect: `secureCookie()` always applies these rules. |
+| `cookies.httpOnly`   | `true`    | JavaScript can't read the cookie.                                                  |
+| `cookies.secure`     | `"auto"`  | `"auto"`: HTTPS-only in production, not in development.                            |
+| `cookies.sameSite`   | `"lax"`   | `"lax"`, `"strict"` or `"none"` (`"none"` requires secure).                        |
+| `cookies.hostPrefix` | `true`    | Use the `__Host-` name prefix when the rules allow it.                             |
+| `cookies.path`       | `"/"`     | Cookie path.                                                                       |
+| `cookies.domain`     | none      | Cookie domain (disables `__Host-`).                                                |
+| `cookies.maxAge`     | `7200000` | Two hours, in milliseconds.                                                        |
+
+### `csrf` (csrf-csrf)
+
+| Option                      | Default            | Meaning                                                                          |
+| --------------------------- | ------------------ | -------------------------------------------------------------------------------- |
+| `csrf.enabled`              | `true`             | Check a token on unsafe methods.                                                 |
+| `csrf.cookieName`           | `"websec.csrf"`    | Token cookie (gets `__Host-` when allowed).                                      |
+| `csrf.headerName`           | `"x-csrf-token"`   | Header the token must come in.                                                   |
+| `csrf.ignoredMethods`       | `GET HEAD OPTIONS` | Only these safe methods may be listed.                                           |
+| `csrf.ignorePaths`          | `[]`               | Exact paths or `"/prefix/*"` for token-authenticated routes (never `/` or `/*`). |
+| `csrf.size`                 | `32`               | Token size in bytes (16 to 128).                                                 |
+| `csrf.getSessionIdentifier` | none               | `(req) => sessionId` to bind tokens to your login session.                       |
+
+### `sanitize`
+
+| Option                       | Default | Meaning                                     |
+| ---------------------------- | ------- | ------------------------------------------- |
+| `sanitize.enabled`           | `true`  | Master switch for the three input steps.    |
+| `sanitize.html.enabled`      | `true`  | Clean HTML in incoming strings (DOMPurify). |
+| `sanitize.noSqlKeys.enabled` | `true`  | Refuse keys like `$gt` or `a.b`.            |
+| `sanitize.hpp.enabled`       | `true`  | Repeated query parameters become one value. |
+| `sanitize.hpp.whitelist`     | `[]`    | Parameters allowed to be arrays.            |
+
+### `validation` (used by `validate()`)
+
+| Option                    | Default | Meaning                                                                                                     |
+| ------------------------- | ------- | ----------------------------------------------------------------------------------------------------------- |
+| `validation.enabled`      | `true`  | Accepted but ignored on purpose: a `validate()` you add always runs (skipping it silently would be unsafe). |
+| `validation.stripUnknown` | `true`  | `false` makes websec reject unknown top-level keys.                                                         |
+| `validation.exposeIssues` | `true`  | 400 responses say which field was wrong.                                                                    |
+
+### `logging` (pino)
+
+| Option                         | Default                                             | Meaning                                                                     |
+| ------------------------------ | --------------------------------------------------- | --------------------------------------------------------------------------- |
+| `logging.enabled`              | `true`                                              | Log requests and blocked requests.                                          |
+| `logging.level`                | `"info"`                                            | pino level, or `"silent"`.                                                  |
+| `logging.redact`               | passwords, tokens, secrets, auth and cookie headers | pino paths never written to logs.                                           |
+| `logging.requestIdHeader`      | `"x-request-id"`                                    | Response header carrying the request id (and the incoming one, if trusted). |
+| `logging.trustRequestIdHeader` | `false`                                             | Reuse an incoming request id (attacker-controlled).                         |
+| `logging.logBlocked`           | `true`                                              | Log every blocked request with a reason code.                               |
+| `logging.logger`               | none                                                | An existing pino logger to reuse.                                           |
+
+### Other sections
+
+| Option                         | Default                                 | Meaning                                                                                              |
+| ------------------------------ | --------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `trustProxy`                   | `false`                                 | Express "trust proxy": `false`, a hop count, or a list of IPs/subnets. `true` trusts anyone (avoid). |
+| `env.enabled`                  | `true`                                  | Check secrets at startup.                                                                            |
+| `env.requiredSecrets`          | `SESSION_SECRET CSRF_SECRET JWT_SECRET` | Environment variables that must be set in production.                                                |
+| `env.minSecretLength`          | `32`                                    | Shortest accepted secret.                                                                            |
+| `access.enabled`               | `true`                                  | Accepted but currently has no effect: `requireAuth()` / `requireOwner()` always check.               |
+| `access.missingResourceStatus` | `404`                                   | `403` hides which ids exist.                                                                         |
+| `passwords.memoryCost`         | `19456`                                 | argon2id memory in KiB (OWASP minimum, enforced).                                                    |
+| `passwords.timeCost`           | `2`                                     | Iterations (minimum 2).                                                                              |
+| `passwords.parallelism`        | `1`                                     | Threads.                                                                                             |
+| `passwords.maxLength`          | `1024`                                  | Longest password in bytes (bounds hashing cost).                                                     |
+| `jwt.algorithm`                | `"HS256"`                               | `HS256`, `HS384` or `HS512`; the only one accepted.                                                  |
+| `jwt.expiresIn`                | `"15m"`                                 | Token lifetime.                                                                                      |
+| `jwt.issuer`                   | none                                    | `iss` to set and require.                                                                            |
+| `jwt.audience`                 | none                                    | `aud` to set and require.                                                                            |
+| `jwt.clockToleranceSec`        | `5`                                     | Allowed clock difference.                                                                            |
+
+## API at a glance
+
+From `websec-kit`: `websec` (also the default export), `hashPassword`,
+`verifyPassword`, `needsRehash`, `PasswordError`, `signToken`, `verifyToken`,
+`TokenError`. The helpers on the object `websec()` returns are also on
+`websec` itself (they use the latest `websec()` call): `websec.authLimiter`,
+`websec.validate`, `websec.requireAuth`, `websec.requireOwner`,
+`websec.guardParams`, `websec.guardBody`, `websec.secureCookie`,
+`websec.cspNonce`, `websec.csrfToken`, `websec.csrfRoute`,
+`websec.notFound`, `websec.errorHandler` and `websec.protect`. Each is
+described in the [websec-kit README](./packages/express/README.md#helpers).
+
+From `@websec-kit/frontend` (browser, and Node with jsdom): `sanitizeHtml`,
+`sanitizeToTrustedHTML`, `safeUrl`, `safeLinkProps`, `isSameOrigin`,
+`BLANK_URL`, `DEFAULT_LINK_PROTOCOLS`, `secureFetch`, `createSecureFetch`,
+`SecureFetchError`, `safeStorage`, `createSafeStorage`, `SafeStorageError`,
+`getCspNonce`, `createTrustedTypesPolicy`; see its
+[README](./packages/frontend/README.md).
+
+## Recipes
+
+### React (or any SPA) with an Express API
+
+- Same origin (the API serves the app, or a dev proxy): nothing to
+  configure for CORS.
+- API on another origin: `websec({ cors: { origins: ["https://app.example.com"], credentials: true } })`.
+- Mount `security.csrfRoute()` (e.g. at `/csrf-token`) and call the API with
+  `createSecureFetch({ csrfEndpoint: "/csrf-token" })` from
+  `@websec-kit/frontend`: it fetches the token, sends it as `x-csrf-token`
+  on unsafe methods, and only sends cookies to allowed origins.
+- React already escapes `{text}`; use `sanitizeHtml()` only with
+  `dangerouslySetInnerHTML`.
+- The default CSP allows scripts only from your origin: build tools that
+  inject inline scripts need a nonce (`security.cspNonce()`) or a build that
+  emits files.
+
+### Next.js with a custom server
+
+Not tested by this project. In a Next.js custom Express server, mount
+websec before Next's handler. Expect to adjust: Next.js pages use inline
+scripts, so the default CSP blocks them unless you add nonces; Next.js API
+routes that take POSTs need the CSRF header (or `csrf.ignorePaths` plus
+another defence). For apps without a custom server, Next.js middleware and
+its own header config are the usual place for these protections instead.
+
+### Cookies or JWTs?
+
+- **Browser apps: prefer an HttpOnly session cookie** (`secureCookie()`).
+  JavaScript can't read it, so an XSS bug can't steal it; CSRF is handled
+  by the CSRF tokens and `SameSite`.
+- **JWTs** (`signToken` / `verifyToken`) suit service-to-service calls and
+  non-browser clients. Keep them short-lived (default 15 minutes), send them
+  in the `Authorization` header, and never store them in `localStorage`
+  (`safeStorage` refuses token-like keys).
+- A JWT can't be revoked before it expires; a server-side session can.
+
+### Behind a proxy or load balancer
+
+Set `trustProxy` to the number of proxies in front of the app (often `1`),
+or their addresses: `websec({ trustProxy: 1 })`. Otherwise every client
+looks like the proxy's IP and shares one rate-limit count. Never use `true`
+unless the app is unreachable except through the proxy: anyone could then
+fake their IP with `X-Forwarded-For`. With several app instances, also set
+`rateLimit.store` so they share counts.
+
+### Deploying with HTTPS
+
+- Terminate TLS at the proxy or platform and redirect HTTP to HTTPS there.
+- Set `NODE_ENV=production` and the three secrets from a secret manager,
+  never from the repository.
+- HSTS (one year, subdomains) and secure cookies are on by default; only
+  turn on `headers.strictTransportSecurity.preload` once every subdomain
+  serves HTTPS.
+- Run `websec audit --url https://your-site` against your own deployment.
+
+## Credits
+
+websec-kit is a thin layer over these packages (runtime dependencies, with
+their licenses):
+
+| Package                                                                        | Used for                        | License               |
+| ------------------------------------------------------------------------------ | ------------------------------- | --------------------- |
+| [helmet](https://helmetjs.github.io/)                                          | Security headers                | MIT                   |
+| [cors](https://github.com/expressjs/cors)                                      | CORS policy                     | MIT                   |
+| [express-rate-limit](https://github.com/express-rate-limit/express-rate-limit) | Rate limiting                   | MIT                   |
+| [csrf-csrf](https://github.com/Psifi-Solutions/csrf-csrf)                      | CSRF tokens                     | ISC                   |
+| [cookie-parser](https://github.com/expressjs/cookie-parser)                    | Cookies                         | MIT                   |
+| [hpp](https://github.com/analog-nico/hpp)                                      | HTTP parameter pollution        | ISC                   |
+| [DOMPurify](https://github.com/cure53/DOMPurify)                               | HTML sanitizing                 | MPL-2.0 or Apache-2.0 |
+| [jsdom](https://github.com/jsdom/jsdom)                                        | DOM for DOMPurify on the server | MIT                   |
+| [argon2](https://github.com/ranisalt/node-argon2)                              | Password hashing                | MIT                   |
+| [jose](https://github.com/panva/jose)                                          | JWTs                            | MIT                   |
+| [pino](https://getpino.io/), [pino-http](https://github.com/pinojs/pino-http)  | Logging                         | MIT                   |
+| [zod](https://zod.dev/)                                                        | Config validation               | MIT                   |
+| [commander](https://github.com/tj/commander.js)                                | CLI arguments                   | MIT                   |
+
+And [Express](https://expressjs.com/) itself (peer dependency).
+
+## More documentation
+
+- [docs/architecture.md](./docs/architecture.md): how the packages fit
+  together and why each dependency was chosen.
+- [docs/threat-model.md](./docs/threat-model.md): attacks covered,
+  assumptions, limits.
+- [docs/interview-notes.md](./docs/interview-notes.md): every module in
+  plain words, decisions and trade-offs, likely questions.
+- [docs/results.md](./docs/results.md): before/after audit results.
+- [docs/ci-security.md](./docs/ci-security.md) and
+  [docs/releasing.md](./docs/releasing.md): CI, security scans, releases.
 
 ## Repository layout
 
@@ -25,17 +447,8 @@ not make an application "unhackable".
 | `packages/cli`            | `websec init` and `websec audit` (published as `websec`) |
 | `examples/vulnerable-app` | Deliberately insecure demo (never deploy)                |
 | `examples/protected-app`  | Same app protected by websec-kit                         |
-| `tests/`                  | Attack-simulation tests                                  |
-| `docs/`                   | Architecture, threat model, notes                        |
-
-## Strict mode and NODE_ENV
-
-websec-kit fails closed. Production ("strict") rules apply unless `NODE_ENV`
-is exactly `development` or `test` (spaces and letter case are ignored). An
-unset or unknown value such as `staging` or `dev` is treated as production:
-cookies must be secure and `SESSION_SECRET`, `CSRF_SECRET` and `JWT_SECRET`
-must be set, each at least 32 characters. For local work, run with
-`NODE_ENV=development`.
+| `tests/`                  | Attack simulations, workflow and documentation checks    |
+| `docs/`                   | Architecture, threat model, interview notes, CI, results |
 
 ## Try it yourself
 
@@ -48,12 +461,7 @@ npm run test:attacks                     # every attack: exploits the first, fai
 ```
 
 The attack tests start their own copies of both apps, so the third command
-also works on its own. `npm run demo:results` runs `websec audit` against
-both apps and writes the before/after scores to
-[docs/results.md](./docs/results.md).
-[tests/attacks/limits.test.ts](./tests/attacks/limits.test.ts) shows what
-the kit does **not** do for you: you still need parameterized queries and
-ownership checks.
+also works on its own.
 
 ## Development
 
@@ -66,7 +474,7 @@ described in [docs/ci-security.md](./docs/ci-security.md), and releases in
 
 ```sh
 npm install
-npm run check          # build, lint, typecheck, package tests, workflow-rule tests
+npm run check          # build, lint, typecheck, package tests, workflow and docs tests
 npm run test:attacks   # attack simulations against the demo apps (kept separate: about 30 s)
 ```
 
@@ -74,4 +482,4 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) and [SECURITY.md](./SECURITY.md).
 
 ## License
 
-MIT
+[MIT](./LICENSE)
