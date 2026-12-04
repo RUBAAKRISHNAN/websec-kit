@@ -17,6 +17,7 @@ import {
   createHtmlSanitizer,
   createNoSqlKeyBlocker,
   createParameterPollution,
+  createPrototypeKeyBlocker,
 } from "./sanitize";
 import { createValidate, type ValidationSchemas } from "./validate";
 import { createGuardBody, type GuardBodyOptions } from "./guardBody";
@@ -90,7 +91,8 @@ export function createInstance(
   if (config.bodyLimit.enabled) steps.push(...createBodyParsers(ctx)); // 5
   steps.push(createCookieParser(ctx)); // 6 (CSRF and signed cookies need it)
   if (sanitize.enabled) {
-    if (sanitize.hpp.enabled) steps.push(createParameterPollution(ctx)); // 7
+    if (sanitize.prototypeKeys.enabled) steps.push(createPrototypeKeyBlocker(ctx)); // 7
+    if (sanitize.hpp.enabled) steps.push(createParameterPollution(ctx));
     if (sanitize.noSqlKeys.enabled) steps.push(createNoSqlKeyBlocker(ctx));
     if (sanitize.html.enabled) steps.push(createHtmlSanitizer(ctx));
   }

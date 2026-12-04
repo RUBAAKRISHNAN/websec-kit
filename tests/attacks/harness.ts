@@ -96,6 +96,11 @@ export interface RequestOptions {
   headers?: Record<string, string>;
   /** Sent as JSON. */
   json?: unknown;
+  /**
+   * JSON text sent exactly as given, for payloads JSON.stringify can't
+   * produce from an object literal (an own "__proto__" key).
+   */
+  rawJson?: string;
   /** Sent as an HTML form (application/x-www-form-urlencoded). */
   form?: Record<string, string>;
   /** Attach a fresh CSRF token (protected app only), as the real page would. */
@@ -129,6 +134,9 @@ export class Client {
     if (options.json !== undefined) {
       headers["content-type"] = "application/json";
       body = JSON.stringify(options.json);
+    } else if (options.rawJson !== undefined) {
+      headers["content-type"] = "application/json";
+      body = options.rawJson;
     } else if (options.form !== undefined) {
       headers["content-type"] = "application/x-www-form-urlencoded";
       body = new URLSearchParams(options.form).toString();

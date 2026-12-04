@@ -41,6 +41,7 @@ the others are proven by unit tests.
 | Reflected XSS            | CSP without inline scripts; HTML in input cleaned by DOMPurify; the demo's own output escaping.                                                                                               | [xss-reflected.test.ts](../tests/attacks/xss-reflected.test.ts)                             |
 | Stored XSS               | Same; stored values were cleaned on the way in.                                                                                                                                               | [xss-stored.test.ts](../tests/attacks/xss-stored.test.ts)                                   |
 | NoSQL operator injection | Keys starting with `$`, containing `.` or `[$` are refused with 400 `NOSQL_KEY_BLOCKED`.                                                                                                      | [nosql-injection.test.ts](../tests/attacks/nosql-injection.test.ts)                         |
+| Prototype pollution      | `__proto__` at any depth and `constructor.prototype` paths in bodies, query and params are refused with 400 `PROTOTYPE_KEY_BLOCKED`.                                                          | [prototype-pollution.test.ts](../tests/attacks/prototype-pollution.test.ts)                 |
 | Password guessing        | `authLimiter()`: 5 attempts per 15 minutes per IP, shared across all auth routes, successful attempts counted; fails closed (503) if a shared store is down (unit-tested in `store.test.ts`). | [brute-force.test.ts](../tests/attacks/brute-force.test.ts)                                 |
 | Cross-origin reads       | No CORS origin allowed by default; `*` with credentials is a config error.                                                                                                                    | [cors.test.ts](../tests/attacks/cors.test.ts)                                               |
 | Oversized bodies         | 100 kB JSON/form limits (413).                                                                                                                                                                | [oversized-body.test.ts](../tests/attacks/oversized-body.test.ts)                           |
@@ -85,9 +86,8 @@ Not covered at all:
 - Server-side request forgery (SSRF).
 - Leaked or weak secrets, stolen credentials, phishing.
 - Host, network, container, database and cloud configuration.
-- Prototype pollution: keys such as `__proto__` or `constructor` in request
-  bodies are not refused, so an app that deep-merges request data into its
-  own objects stays exposed.
+- Prototype pollution through anything websec-kit does not parse (headers,
+  a route's own parser without `guardBody()`, stored data).
 - Distributed or application-level denial of service; slow-request attacks.
 - Malicious or compromised dependencies beyond what `npm audit` knows.
 - Session management, account lockout, MFA, password reset flows: the

@@ -73,21 +73,22 @@ the app must use a helper. The test column links the proof: an attack test
 that exploits the deliberately vulnerable demo app and fails against the same
 app protected by websec-kit, or, where noted, unit tests.
 
-| Attack                                      | Protection                                                                                                  | Automatic?                                           | Test                                                                                             |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Cross-site request forgery                  | `csrf-csrf` double-submit tokens on every unsafe method, `SameSite=Lax` cookies                             | yes                                                  | [csrf](./tests/attacks/csrf.test.ts)                                                             |
-| Reflected and stored XSS                    | Strict CSP (no inline script), input HTML sanitized with DOMPurify; your templates must still encode output | yes                                                  | [reflected](./tests/attacks/xss-reflected.test.ts), [stored](./tests/attacks/xss-stored.test.ts) |
-| NoSQL operator injection (`{"$gt": ""}`)    | Keys starting with `$` or containing `.` are refused (400)                                                  | yes, for bodies websec parses                        | [nosql-injection](./tests/attacks/nosql-injection.test.ts)                                       |
-| Password guessing                           | 5 attempts per 15 minutes on routes using `authLimiter()`                                                   | you add                                              | [brute-force](./tests/attacks/brute-force.test.ts)                                               |
-| Request floods from one IP                  | 100 requests per 15 minutes per IP                                                                          | yes                                                  | unit tests ([rateLimit](./packages/express/test/rateLimit.test.ts))                              |
-| Cross-origin reads with cookies             | CORS sends no allow headers until you list an origin (the browser enforces it); never `*` with credentials  | yes                                                  | [cors](./tests/attacks/cors.test.ts)                                                             |
-| Memory-exhaustion bodies                    | JSON and form bodies over 100 kB get 413                                                                    | yes                                                  | [oversized-body](./tests/attacks/oversized-body.test.ts)                                         |
-| Version leaks, missing headers on errors    | No `X-Powered-By`; security headers on every response, including errors and 404s                            | yes                                                  | [info-leak](./tests/attacks/info-leak.test.ts)                                                   |
-| Stack traces in error pages                 | Generic JSON errors                                                                                         | you add `errorHandler()` (or use `websec.protect()`) | [info-leak](./tests/attacks/info-leak.test.ts)                                                   |
-| Reading another user's data (IDOR)          | `requireOwner()`                                                                                            | you add                                              | [idor](./tests/attacks/idor.test.ts)                                                             |
-| Weak password storage                       | `hashPassword()`: argon2id with OWASP's parameters                                                          | you add                                              | [weak-storage](./tests/attacks/weak-storage.test.ts)                                             |
-| Clickjacking, MIME sniffing, referrer leaks | `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff`, `no-referrer`                                 | yes                                                  | unit tests ([headers](./packages/express/test/headers.test.ts))                                  |
-| Faked client IPs dodging the rate limit     | `X-Forwarded-For` ignored unless you set `trustProxy`                                                       | yes                                                  | [brute-force](./tests/attacks/brute-force.test.ts)                                               |
+| Attack                                       | Protection                                                                                                  | Automatic?                                           | Test                                                                                             |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Cross-site request forgery                   | `csrf-csrf` double-submit tokens on every unsafe method, `SameSite=Lax` cookies                             | yes                                                  | [csrf](./tests/attacks/csrf.test.ts)                                                             |
+| Reflected and stored XSS                     | Strict CSP (no inline script), input HTML sanitized with DOMPurify; your templates must still encode output | yes                                                  | [reflected](./tests/attacks/xss-reflected.test.ts), [stored](./tests/attacks/xss-stored.test.ts) |
+| NoSQL operator injection (`{"$gt": ""}`)     | Keys starting with `$` or containing `.` are refused (400)                                                  | yes, for bodies websec parses                        | [nosql-injection](./tests/attacks/nosql-injection.test.ts)                                       |
+| Prototype pollution (`{"__proto__": {...}}`) | `__proto__` anywhere and `constructor.prototype` paths are refused (400 `PROTOTYPE_KEY_BLOCKED`)            | yes, for bodies, query and `guardParams()`           | [prototype-pollution](./tests/attacks/prototype-pollution.test.ts)                               |
+| Password guessing                            | 5 attempts per 15 minutes on routes using `authLimiter()`                                                   | you add                                              | [brute-force](./tests/attacks/brute-force.test.ts)                                               |
+| Request floods from one IP                   | 100 requests per 15 minutes per IP                                                                          | yes                                                  | unit tests ([rateLimit](./packages/express/test/rateLimit.test.ts))                              |
+| Cross-origin reads with cookies              | CORS sends no allow headers until you list an origin (the browser enforces it); never `*` with credentials  | yes                                                  | [cors](./tests/attacks/cors.test.ts)                                                             |
+| Memory-exhaustion bodies                     | JSON and form bodies over 100 kB get 413                                                                    | yes                                                  | [oversized-body](./tests/attacks/oversized-body.test.ts)                                         |
+| Version leaks, missing headers on errors     | No `X-Powered-By`; security headers on every response, including errors and 404s                            | yes                                                  | [info-leak](./tests/attacks/info-leak.test.ts)                                                   |
+| Stack traces in error pages                  | Generic JSON errors                                                                                         | you add `errorHandler()` (or use `websec.protect()`) | [info-leak](./tests/attacks/info-leak.test.ts)                                                   |
+| Reading another user's data (IDOR)           | `requireOwner()`                                                                                            | you add                                              | [idor](./tests/attacks/idor.test.ts)                                                             |
+| Weak password storage                        | `hashPassword()`: argon2id with OWASP's parameters                                                          | you add                                              | [weak-storage](./tests/attacks/weak-storage.test.ts)                                             |
+| Clickjacking, MIME sniffing, referrer leaks  | `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff`, `no-referrer`                                 | yes                                                  | unit tests ([headers](./packages/express/test/headers.test.ts))                                  |
+| Faked client IPs dodging the rate limit      | `X-Forwarded-For` ignored unless you set `trustProxy`                                                       | yes                                                  | [brute-force](./tests/attacks/brute-force.test.ts)                                               |
 
 The SQL injection test ([sql-injection](./tests/attacks/sql-injection.test.ts))
 also passes against the protected app, but **because that app uses
@@ -119,9 +120,11 @@ Be clear about these before relying on it:
   limits (no protection against distributed floods or slow requests).
 - **Output encoding.** Input sanitizing is a second line of defence; your
   templates must still encode output for HTML, attributes, URLs and scripts.
-- **Prototype pollution.** Request bodies may contain keys such as
-  `__proto__` or `constructor`; websec-kit does not refuse them. Never
-  deep-merge request data into your own objects.
+- **Prototype pollution in your own code.** websec-kit refuses
+  `__proto__` and `constructor.prototype` keys in what it parses, but other
+  paths (a header, a route's own parser without `guardBody()`, data from a
+  database) are not checked. Never deep-merge untrusted data into your own
+  objects.
 - **Some headers are not set:** `Permissions-Policy` and
   `Cross-Origin-Embedder-Policy` (see [docs/threat-model.md](./docs/threat-model.md)).
 
@@ -137,7 +140,7 @@ flowchart TD
   C --> D["4. Global rate limit"]
   D --> E["5. Body parsers (size limits)"]
   E --> F["6. Cookie parser"]
-  F --> G["7. Parameter pollution (hpp), NoSQL key blocker, HTML sanitizer"]
+  F --> G["7. Prototype keys, Parameter pollution (hpp), NoSQL key blocker, HTML sanitizer"]
   G --> H["8. CSRF check"]
   H --> I["9. Your routes"]
   I --> J["10. notFound() then errorHandler()"]
@@ -175,18 +178,18 @@ code; it is not a security rating.
 qualifies. "Partial" means websec-kit covers part of it by default or gives
 you a helper you must use.
 
-| Category                                       | Coverage    | What covers it                                                                                                                                           |
-| ---------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A01 Broken Access Control                      | Partial     | CSRF tokens, strict CORS by default; `requireAuth()` / `requireOwner()` and `access.missingResourceStatus`, only where you use them                      |
-| A02 Cryptographic Failures                     | Partial     | HSTS, Secure/HttpOnly/`__Host-` cookies, argon2id passwords, one JWT algorithm, required secret length                                                   |
-| A03 Injection                                  | Partial     | NoSQL operator keys refused, HTML sanitizing, CSP against XSS, `validate()`; **not** SQL built from strings                                              |
-| A04 Insecure Design                            | Not covered | Design is yours; the [threat model](./docs/threat-model.md) shows how this project approached it                                                         |
-| A05 Security Misconfiguration                  | Partial     | Secure defaults, config validated at startup (unknown keys refused), fail-closed `NODE_ENV`, security headers, no stack traces                           |
-| A06 Vulnerable and Outdated Components         | Partial     | Only if you run `websec audit` (it runs `npm audit` when there is a lockfile); you still have to update                                                  |
-| A07 Identification and Authentication Failures | Partial     | Auth rate limit, `hashPassword()` / `verifyPassword()`, short-lived JWTs; no session management, MFA or account lockout                                  |
-| A08 Software and Data Integrity Failures       | Not covered | Nothing in your app (keys like `__proto__` in request bodies are not refused); this repository's own releases use npm provenance and signature checks    |
-| A09 Security Logging and Monitoring Failures   | Partial     | pino logs with request ids, redacted credentials and a reason code for most blocked requests (the rest are logged by status); no alerting or log storage |
-| A10 Server-Side Request Forgery                | Not covered | Validate outgoing URLs yourself                                                                                                                          |
+| Category                                       | Coverage    | What covers it                                                                                                                                                     |
+| ---------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A01 Broken Access Control                      | Partial     | CSRF tokens, strict CORS by default; `requireAuth()` / `requireOwner()` and `access.missingResourceStatus`, only where you use them                                |
+| A02 Cryptographic Failures                     | Partial     | HSTS, Secure/HttpOnly/`__Host-` cookies, argon2id passwords, one JWT algorithm, required secret length                                                             |
+| A03 Injection                                  | Partial     | NoSQL operator keys refused, HTML sanitizing, CSP against XSS, `validate()`; **not** SQL built from strings                                                        |
+| A04 Insecure Design                            | Not covered | Design is yours; the [threat model](./docs/threat-model.md) shows how this project approached it                                                                   |
+| A05 Security Misconfiguration                  | Partial     | Secure defaults, config validated at startup (unknown keys refused), fail-closed `NODE_ENV`, security headers, no stack traces                                     |
+| A06 Vulnerable and Outdated Components         | Partial     | Only if you run `websec audit` (it runs `npm audit` when there is a lockfile); you still have to update                                                            |
+| A07 Identification and Authentication Failures | Partial     | Auth rate limit, `hashPassword()` / `verifyPassword()`, short-lived JWTs; no session management, MFA or account lockout                                            |
+| A08 Software and Data Integrity Failures       | Partial     | `__proto__` and `constructor.prototype` keys in requests are refused (prototype pollution); this repository's own releases use npm provenance and signature checks |
+| A09 Security Logging and Monitoring Failures   | Partial     | pino logs with request ids, redacted credentials and a reason code for most blocked requests (the rest are logged by status); no alerting or log storage           |
+| A10 Server-Side Request Forgery                | Not covered | Validate outgoing URLs yourself                                                                                                                                    |
 
 ## Configuration reference
 
@@ -298,13 +301,14 @@ such as `staging` count as production. In production every name in
 
 ### `sanitize`
 
-| Option                       | Default | Meaning                                     |
-| ---------------------------- | ------- | ------------------------------------------- |
-| `sanitize.enabled`           | `true`  | Master switch for the three input steps.    |
-| `sanitize.html.enabled`      | `true`  | Clean HTML in incoming strings (DOMPurify). |
-| `sanitize.noSqlKeys.enabled` | `true`  | Refuse keys like `$gt` or `a.b`.            |
-| `sanitize.hpp.enabled`       | `true`  | Repeated query parameters become one value. |
-| `sanitize.hpp.whitelist`     | `[]`    | Parameters allowed to be arrays.            |
+| Option                           | Default | Meaning                                                                            |
+| -------------------------------- | ------- | ---------------------------------------------------------------------------------- |
+| `sanitize.enabled`               | `true`  | Master switch for the three input steps.                                           |
+| `sanitize.html.enabled`          | `true`  | Clean HTML in incoming strings (DOMPurify).                                        |
+| `sanitize.prototypeKeys.enabled` | `true`  | Refuse `__proto__` and `constructor.prototype` keys (400 `PROTOTYPE_KEY_BLOCKED`). |
+| `sanitize.noSqlKeys.enabled`     | `true`  | Refuse keys like `$gt` or `a.b`.                                                   |
+| `sanitize.hpp.enabled`           | `true`  | Repeated query parameters become one value.                                        |
+| `sanitize.hpp.whitelist`         | `[]`    | Parameters allowed to be arrays.                                                   |
 
 ### `validation` (used by `validate()`)
 

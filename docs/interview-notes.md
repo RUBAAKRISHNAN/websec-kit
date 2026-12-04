@@ -37,28 +37,28 @@ protected, plus attack tests, prove each protection works.
 
 ### `websec-kit` (Express)
 
-| Module              | What it does                                                                                                                                                     |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `index.ts`          | The public entry: `websec()`, `websec.protect()`, the static helpers, password and JWT functions.                                                                |
-| `instance.ts`       | Builds the middleware array in the fixed order and the helpers object.                                                                                           |
-| `context.ts`        | What every step shares: the frozen config, the logger, the one JSON error shape, blocked-request logging.                                                        |
-| `requestContext.ts` | Step 1: request id (generated unless a trusted header supplies one), pino-http request logging, Express `trust proxy`, a warning when proxy settings look wrong. |
-| `headers.ts`        | Step 2: helmet with the configured CSP, HSTS, frame, referrer and cross-origin headers; removes `X-Powered-By`.                                                  |
-| `cors.ts`           | Step 3: exact-match origin allowlist; reflects only listed origins (with `Vary: Origin`).                                                                        |
-| `rateLimit.ts`      | Step 4 and `authLimiter()`: express-rate-limit, optional shared store via a factory, `onStoreError` allow/block, sanity checks on store answers.                 |
-| `body.ts`           | Step 5: JSON and form parsers with size limits (413).                                                                                                            |
-| `sanitize.ts`       | Step 7: hpp (one value per parameter), NoSQL key blocking, HTML cleaning of string values; also `guardParams()` for route params.                                |
-| `purify.ts`         | The private DOMPurify instance on its own jsdom window, created on first use.                                                                                    |
-| `csrf.ts`           | Step 8: csrf-csrf double-submit tokens, bound to an anonymous signed browser id or your session id; `csrfToken()` and `csrfRoute()`.                             |
-| `guardBody.ts`      | The NoSQL and HTML checks for bodies a route parses itself (multer, `express.text()`).                                                                           |
-| `validate.ts`       | `validate({ body, query, params })` with any Standard Schema library; parsed values replace the originals; 400 on failure.                                       |
-| `access.ts`         | `requireAuth(verify)` (401 unless a user) and `requireOwner(getOwnerId)` (403 unless the owner; 404 or 403 when missing).                                        |
-| `cookies.ts`        | `secureCookie()`: HttpOnly, Secure, SameSite and the `__Host-` prefix when allowed.                                                                              |
-| `cspNonce.ts`       | `cspNonce()`: a fresh random nonce per response, added to that response's CSP.                                                                                   |
-| `passwords.ts`      | `hashPassword`, `verifyPassword`, `needsRehash`: argon2id with OWASP parameters and a length cap.                                                                |
-| `jwt.ts`            | `signToken` / `verifyToken`: jose, one HMAC algorithm, short expiry, optional issuer and audience.                                                               |
-| `logger.ts`         | The pino logger (or a child of yours), with redaction paths.                                                                                                     |
-| `errors.ts`         | Step 10: `notFound()` and `errorHandler()`: one JSON shape, no stack traces, generic 5xx messages in production.                                                 |
+| Module              | What it does                                                                                                                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `index.ts`          | The public entry: `websec()`, `websec.protect()`, the static helpers, password and JWT functions.                                                                                                |
+| `instance.ts`       | Builds the middleware array in the fixed order and the helpers object.                                                                                                                           |
+| `context.ts`        | What every step shares: the frozen config, the logger, the one JSON error shape, blocked-request logging.                                                                                        |
+| `requestContext.ts` | Step 1: request id (generated unless a trusted header supplies one), pino-http request logging, Express `trust proxy`, a warning when proxy settings look wrong.                                 |
+| `headers.ts`        | Step 2: helmet with the configured CSP, HSTS, frame, referrer and cross-origin headers; removes `X-Powered-By`.                                                                                  |
+| `cors.ts`           | Step 3: exact-match origin allowlist; reflects only listed origins (with `Vary: Origin`).                                                                                                        |
+| `rateLimit.ts`      | Step 4 and `authLimiter()`: express-rate-limit, optional shared store via a factory, `onStoreError` allow/block, sanity checks on store answers.                                                 |
+| `body.ts`           | Step 5: JSON and form parsers with size limits (413).                                                                                                                                            |
+| `sanitize.ts`       | Step 7: prototype-key blocking (`__proto__`, `constructor.prototype`), hpp (one value per parameter), NoSQL key blocking, HTML cleaning of string values; also `guardParams()` for route params. |
+| `purify.ts`         | The private DOMPurify instance on its own jsdom window, created on first use.                                                                                                                    |
+| `csrf.ts`           | Step 8: csrf-csrf double-submit tokens, bound to an anonymous signed browser id or your session id; `csrfToken()` and `csrfRoute()`.                                                             |
+| `guardBody.ts`      | The prototype-key, NoSQL and HTML checks for bodies a route parses itself (multer, `express.text()`).                                                                                            |
+| `validate.ts`       | `validate({ body, query, params })` with any Standard Schema library; parsed values replace the originals; 400 on failure.                                                                       |
+| `access.ts`         | `requireAuth(verify)` (401 unless a user) and `requireOwner(getOwnerId)` (403 unless the owner; 404 or 403 when missing).                                                                        |
+| `cookies.ts`        | `secureCookie()`: HttpOnly, Secure, SameSite and the `__Host-` prefix when allowed.                                                                                                              |
+| `cspNonce.ts`       | `cspNonce()`: a fresh random nonce per response, added to that response's CSP.                                                                                                                   |
+| `passwords.ts`      | `hashPassword`, `verifyPassword`, `needsRehash`: argon2id with OWASP parameters and a length cap.                                                                                                |
+| `jwt.ts`            | `signToken` / `verifyToken`: jose, one HMAC algorithm, short expiry, optional issuer and audience.                                                                                               |
+| `logger.ts`         | The pino logger (or a child of yours), with redaction paths.                                                                                                                                     |
+| `errors.ts`         | Step 10: `notFound()` and `errorHandler()`: one JSON shape, no stack traces, generic 5xx messages in production.                                                                                 |
 
 ### `@websec-kit/frontend` (browser)
 

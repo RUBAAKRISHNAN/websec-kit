@@ -13,6 +13,7 @@ describe("middleware order", () => {
       "jsonBody",
       "urlencodedBody",
       "cookies",
+      "prototypeKeyBlocker",
       "parameterPollution",
       "noSqlKeyBlocker",
       "htmlSanitizer",

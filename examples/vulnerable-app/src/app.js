@@ -8,7 +8,7 @@
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import express from "express";
-import { SEED_USERS, seed } from "websec-demo-shared";
+import { SEED_USERS, naiveMerge, seed } from "websec-demo-shared";
 
 /**
  * FLAW (A02 Cryptographic Failures): an unsalted, fast hash. Identical
@@ -222,6 +222,25 @@ export async function createApp() {
       return;
     }
     res.json(note);
+  });
+
+  // Preferences inherit from per-app defaults (a private object, so a
+  // polluted prototype stays inside this app instance, not the test process).
+  /** @type {{ theme: string, isAdmin?: boolean }} */
+  const defaultPrefs = { theme: "light" };
+
+  // FLAW (A08, prototype pollution): {"__proto__": {"isAdmin": true}} is
+  // merged into the shared defaults, so every user becomes an admin.
+  app.post("/preferences", (req, res) => {
+    const prefs = /** @type {Record<string, unknown>} */ (Object.create(defaultPrefs));
+    naiveMerge(prefs, req.body);
+    res.json({ theme: prefs["theme"] });
+  });
+
+  // Shows whether a fresh preferences object (any user's) is an admin.
+  app.get("/preferences/fresh", (_req, res) => {
+    const fresh = /** @type {{ isAdmin?: unknown }} */ (Object.create(defaultPrefs));
+    res.json({ isAdmin: fresh.isAdmin === true });
   });
 
   app.get("/boom", () => {

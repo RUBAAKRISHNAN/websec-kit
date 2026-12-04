@@ -70,7 +70,7 @@ their place in a "WHY HERE" comment. In short:
    refuse.
 5. **Body parsers** with size limits (413 when too large).
 6. **Cookie parser**, needed by CSRF and signed cookies.
-7. **Parameter pollution, NoSQL keys, HTML sanitizer**: input is cleaned
+7. **Prototype keys, parameter pollution, NoSQL keys, HTML sanitizer**: input is cleaned
    once, before any route sees it.
 8. **CSRF**: the last check before your routes.
 9. Your routes.

@@ -42,6 +42,58 @@ export function isDangerousKey(key: string): boolean {
   return key.startsWith("$") || key.includes(".") || /\[\s*\$/.test(key);
 }
 
+/**
+ * Prototype-pollution keys. The rule:
+ * 1. an own key "__proto__", at any depth;
+ * 2. an own key "constructor" whose value is an object or array with an own
+ *    key "prototype" (the constructor.prototype path);
+ * 3. a flat key whose path segments (split on ".", "[" and "]") contain
+ *    "__proto__", or "constructor" directly followed by "prototype", e.g.
+ *    "__proto__[x]" or "constructor[prototype][x]" (parsers that don't nest
+ *    keys, like Express 5's default query parser, leave these flat).
+ * "constructor" or "prototype" on their own are ordinary names and allowed.
+ */
+export function isPrototypePath(key: string): boolean {
+  const segments = key.split(/[.[\]]/).filter((s) => s !== "");
+  return segments.some(
+    (segment, i) =>
+      segment === "__proto__" || (segment === "constructor" && segments[i + 1] === "prototype"),
+  );
+}
+
+/** True if the tree (body or query) holds a prototype-pollution key; own keys only. */
+export function hasPrototypeKey(root: unknown): boolean {
+  return walk(root, (container, key) => {
+    if (isPrototypePath(key)) return true;
+    if (key !== "constructor") return false;
+    const value = container[key];
+    return typeof value === "object" && value !== null && Object.hasOwn(value, "prototype");
+  });
+}
+
+/**
+ * First half of step 7, before hpp (which assigns query keys and would
+ * otherwise write through a "__proto__" key).
+ */
+export function createPrototypeKeyBlocker(ctx: WebsecContext): RequestHandler {
+  return function prototypeKeyBlocker(req, res, next) {
+    pinQuery(req);
+    let found: boolean;
+    try {
+      found = [req.body, req.query].some(hasPrototypeKey);
+    } catch (error) {
+      rejectUnwalkable(ctx, req, res, next, error);
+      return;
+    }
+    if (found) {
+      logBlocked(ctx, req, "PROTOTYPE_KEY_BLOCKED");
+      sendError(req, res, 400, "PROTOTYPE_KEY_BLOCKED", "Request contains a forbidden key.");
+      return;
+    }
+    next();
+  };
+}
+
 /** Deeper than this, a body is rejected rather than inspected. Real JSON payloads are far shallower. */
 export const MAX_DEPTH = 256;
 
@@ -175,12 +227,19 @@ export function createHtmlSanitizer(ctx: WebsecContext): RequestHandler {
  */
 export function createGuardParams(ctx: WebsecContext): RequestHandler {
   const htmlOn = ctx.config.sanitize.enabled && ctx.config.sanitize.html.enabled;
+  const protoOn = ctx.config.sanitize.enabled && ctx.config.sanitize.prototypeKeys.enabled;
   return function guardParams(req, res, next) {
     const params = req.params as Record<string, string | string[] | undefined>;
     for (const [key, raw] of Object.entries(params)) {
       if (raw === undefined) continue;
       // Express 5 wildcard params ("/files/*path") are arrays of segments.
       const values = Array.isArray(raw) ? raw : [raw];
+      // A param used as a property name (obj[req.params.key]) must not be "__proto__".
+      if (protoOn && values.some(isPrototypePath)) {
+        logBlocked(ctx, req, "PROTOTYPE_KEY_BLOCKED", { param: key });
+        sendError(req, res, 400, "PROTOTYPE_KEY_BLOCKED", "Request contains a forbidden value.");
+        return;
+      }
       if (values.some((value) => value.startsWith("$"))) {
         logBlocked(ctx, req, "NOSQL_KEY_BLOCKED", { param: key });
         sendError(req, res, 400, "NOSQL_KEY_BLOCKED", "Request contains a forbidden value.");

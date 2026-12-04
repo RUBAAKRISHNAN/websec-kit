@@ -112,7 +112,7 @@ websec.protect(app, (app, security) => {
 | Helper                                          | What it does                                                                                                                               |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `security.authLimiter()`                        | Strict limiter for login, signup and password reset. One shared count for every route that uses it.                                        |
-| `security.guardBody(options?)`                  | NoSQL and HTML checks for bodies read by a route's own parser (see "Custom body parsers").                                                 |
+| `security.guardBody(options?)`                  | Prototype-key, NoSQL and HTML checks for bodies read by a route's own parser (see "Custom body parsers").                                  |
 | `security.validate({ body, query, params })`    | Validates with any [Standard Schema](https://standardschema.dev) library (zod, valibot, arktype). The parsed values replace the originals. |
 | `security.requireAuth(verify)`                  | 401 unless `verify(req)` returns a user; sets `req.user`.                                                                                  |
 | `security.requireOwner(getOwnerId)`             | 403 unless the resource's owner is `req.user.id`.                                                                                          |
@@ -175,7 +175,7 @@ content type (`express.json({ type: "application/vnd.app+json" })`) before
 `guardBody()` instead.
 
 Options can only turn checks off for that route, never on:
-`security.guardBody({ html: false, noSqlKeys: false, files: false })`.
+`security.guardBody({ html: false, noSqlKeys: false, prototypeKeys: false, files: false })`.
 
 ## Sharing rate limits between servers
 

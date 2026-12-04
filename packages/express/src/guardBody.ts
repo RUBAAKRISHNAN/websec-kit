@@ -1,9 +1,18 @@
 import type { Request, RequestHandler } from "express";
 import { logBlocked, sendError, type WebsecContext } from "./context";
-import { isDangerousKey, rejectUnwalkable, sanitizeString, sanitizeTree, walk } from "./sanitize";
+import {
+  hasPrototypeKey,
+  isDangerousKey,
+  rejectUnwalkable,
+  sanitizeString,
+  sanitizeTree,
+  walk,
+} from "./sanitize";
 
 /** Per-route switches. They can only turn checks OFF; config that is off stays off. */
 export interface GuardBodyOptions {
+  /** Block "__proto__" / "constructor.prototype" keys (default: sanitize.prototypeKeys.enabled). */
+  prototypeKeys?: boolean;
   /** Block "$" / "." keys (default: sanitize.noSqlKeys.enabled). */
   noSqlKeys?: boolean;
   /** Clean HTML in strings (default: sanitize.html.enabled). */
@@ -107,6 +116,7 @@ export function createGuardBody(
 ): RequestHandler {
   const s = ctx.config.sanitize;
   const noSqlOn = s.enabled && s.noSqlKeys.enabled && options.noSqlKeys !== false;
+  const protoOn = s.enabled && s.prototypeKeys.enabled && options.prototypeKeys !== false;
   const htmlOn = s.enabled && s.html.enabled && options.html !== false;
   const filesOn = s.enabled && options.files !== false;
   let loggedBufferSkip = false;
@@ -149,6 +159,11 @@ export function createGuardBody(
     }
     if (typeof body === "object" && body !== null) {
       try {
+        if (protoOn && hasPrototypeKey(body)) {
+          logBlocked(ctx, req, "PROTOTYPE_KEY_BLOCKED");
+          sendError(req, res, 400, "PROTOTYPE_KEY_BLOCKED", "Request contains a forbidden key.");
+          return;
+        }
         if (noSqlOn && walk(body, (_c, key) => isDangerousKey(key))) {
           logBlocked(ctx, req, "NOSQL_KEY_BLOCKED");
           sendError(req, res, 400, "NOSQL_KEY_BLOCKED", "Request contains a forbidden key.");

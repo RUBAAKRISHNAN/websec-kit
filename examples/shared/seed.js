@@ -90,3 +90,31 @@ export async function seed(db, storePassword) {
   const addProduct = db.prepare("INSERT INTO products (id, name, price) VALUES (?, ?, ?)");
   for (const product of SEED_PRODUCTS) addProduct.run(product.id, product.name, product.price);
 }
+
+/**
+ * A naive recursive merge, written the way many apps write it: it copies
+ * every own key of `source` into `target`, recursing into objects. It does
+ * not skip "__proto__", so `{"__proto__": {"isAdmin": true}}` writes into
+ * target's prototype. Both demo apps use it on purpose: the protected app
+ * relies on websec-kit to refuse such keys before the route runs.
+ * @param {Record<string, unknown>} target
+ * @param {unknown} source
+ */
+export function naiveMerge(target, source) {
+  if (source === null || typeof source !== "object") return target;
+  for (const key of Object.keys(source)) {
+    const value = /** @type {Record<string, unknown>} */ (source)[key];
+    const current = target[key];
+    if (
+      value !== null &&
+      typeof value === "object" &&
+      current !== null &&
+      typeof current === "object"
+    ) {
+      naiveMerge(/** @type {Record<string, unknown>} */ (current), value);
+    } else {
+      target[key] = value;
+    }
+  }
+  return target;
+}

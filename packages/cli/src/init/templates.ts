@@ -138,6 +138,8 @@ const BODY = `{
     html: { enabled: true },
     // Block {"$gt": ""}-style keys that turn into MongoDB operators.
     noSqlKeys: { enabled: true },
+    // Block "__proto__" and "constructor.prototype" keys (prototype pollution).
+    prototypeKeys: { enabled: true },
     // ?role=user&role=admin becomes one value, not a surprise array.
     hpp: { enabled: true, whitelist: [] },
   },

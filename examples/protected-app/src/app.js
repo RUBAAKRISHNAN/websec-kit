@@ -9,7 +9,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { sanitizeHtml } from "@websec-kit/frontend";
 import express from "express";
-import { seed } from "websec-demo-shared";
+import { naiveMerge, seed } from "websec-demo-shared";
 import { hashPassword, verifyPassword, websec } from "websec-kit";
 import * as z from "zod";
 import { createSessions } from "./sessions.js";
@@ -223,6 +223,25 @@ export async function createApp(options = {}) {
         .prepare("SELECT id, owner_id, title, body FROM notes WHERE id = ?")
         .get(Number(req.params["id"])),
     );
+  });
+
+  // Preferences inherit from per-app defaults (a private object, so a
+  // polluted prototype stays inside this app instance, not the test process).
+  /** @type {{ theme: string, isAdmin?: boolean }} */
+  const defaultPrefs = { theme: "light" };
+
+  // SAFE (prototype pollution): the same naive merge as the vulnerable app,
+  // but websec refuses "__proto__" keys with 400 before this route runs.
+  app.post("/preferences", (req, res) => {
+    const prefs = /** @type {Record<string, unknown>} */ (Object.create(defaultPrefs));
+    naiveMerge(prefs, req.body);
+    res.json({ theme: prefs["theme"] });
+  });
+
+  // Shows whether a fresh preferences object (any user's) is an admin.
+  app.get("/preferences/fresh", (_req, res) => {
+    const fresh = /** @type {{ isAdmin?: unknown }} */ (Object.create(defaultPrefs));
+    res.json({ isAdmin: fresh.isAdmin === true });
   });
 
   // SAFE (information leakage): errorHandler() answers with a generic message.

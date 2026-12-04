@@ -207,6 +207,7 @@ const STEPS: [fn: string, readmeWord: string][] = [
   ["createGlobalRateLimit", "Global rate limit"],
   ["createBodyParsers", "Body parsers"],
   ["createCookieParser", "Cookie parser"],
+  ["createPrototypeKeyBlocker", "Prototype keys"],
   ["createParameterPollution", "Parameter pollution"],
   ["createNoSqlKeyBlocker", "NoSQL"],
   ["createHtmlSanitizer", "HTML sanitizer"],

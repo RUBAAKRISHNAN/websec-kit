@@ -311,6 +311,7 @@ const sanitizeSchema = z.strictObject({
   enabled,
   html: z.strictObject({ enabled }),
   noSqlKeys: z.strictObject({ enabled }),
+  prototypeKeys: z.strictObject({ enabled }),
   hpp: z.strictObject({ enabled, whitelist: z.array(nonEmpty) }),
 });
 
