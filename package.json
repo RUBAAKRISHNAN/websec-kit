@@ -27,9 +27,12 @@
     "check": "npm run build && npm run lint && npm run typecheck && npm run test",
     "test:coverage": "vitest run packages --coverage",
     "test:attacks": "vitest run tests",
-    "demo:results": "node scripts/generate-results.mjs"
+    "demo:results": "node scripts/generate-results.mjs",
+    "changeset": "changeset",
+    "release:version": "changeset version && node scripts/sync-version.mjs && npm install --package-lock-only --ignore-scripts"
   },
   "devDependencies": {
+    "@changesets/cli": "3.1.0",
     "@eslint/js": "10.0.1",
     "@types/jsdom": "30.0.0",
     "@types/node": "22.20.7",
@@ -42,6 +45,7 @@
     "tsup": "8.5.1",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",
-    "vitest": "4.1.12"
+    "vitest": "4.1.12",
+    "yaml": "2.9.1"
   }
 }

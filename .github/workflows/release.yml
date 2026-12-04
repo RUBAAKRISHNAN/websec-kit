@@ -1,0 +1,104 @@
+# Release: verify everything, then publish the four packages to npm with
+# provenance, in dependency order. Safe by default:
+#   - a manual run (workflow_dispatch) is a dry run unless dry_run is unticked;
+#   - real publishing happens only from a v* tag, in the `publish` job, which
+#     needs the `npm-publish` environment (manual approval by a reviewer);
+#   - no npm token: npm trusted publishing (OIDC), id-token only on that job.
+# See docs/releasing.md.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run only (nothing is published)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# Never cancel a release halfway; queue instead.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify (check, attacks, package contents)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install (exactly the lockfile)
+        run: npm ci
+      - name: Build, lint, typecheck, unit and workflow tests
+        run: npm run check
+      # Includes tests/examples.test.ts: npm pack --dry-run of every published
+      # package must contain no example, demo or test files.
+      - name: Attack simulations and package-content tests
+        run: npm run test:attacks
+      - name: Lockstep versions and tag
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: node scripts/check-release.mjs
+      - name: Package contents and publish dry run (nothing is uploaded)
+        run: |
+          for pkg in core frontend express cli; do
+            echo "::group::packages/${pkg}"
+            npm pack --dry-run --workspace "packages/${pkg}"
+            npm publish --dry-run --access public --workspace "packages/${pkg}"
+            echo "::endgroup::"
+          done
+
+  publish:
+    name: Publish to npm
+    needs: verify
+    # Only from a v* tag: either the tag push itself, or a manual run on the
+    # tag with dry_run unticked. Branch runs can never publish.
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && inputs.dry_run == false))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # A reviewer must approve every run of this job (Settings -> Environments).
+    environment: npm-publish
+    permissions:
+      contents: read
+      # npm trusted publishing: a short-lived OIDC token, no stored secret.
+      # Also signs the provenance attestation.
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No cache here: what gets published is built only from the lockfile.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Install and build
+        run: |
+          npm ci
+          npm run build
+      - name: Lockstep versions, tag and npm version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: node scripts/check-release.mjs --require-tag --require-npm-oidc
+      # Dependency order: core first (the others depend on it), CLI last.
+      - name: Publish (provenance via trusted publishing)
+        run: |
+          for pkg in core frontend express cli; do
+            npm publish --provenance --access public --workspace "packages/${pkg}"
+          done
