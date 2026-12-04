@@ -28,6 +28,7 @@
     "test:coverage": "vitest run packages --coverage",
     "test:attacks": "vitest run tests",
     "demo:results": "node scripts/generate-results.mjs",
+    "verify:install": "node scripts/verify-install.mjs",
     "changeset": "changeset",
     "release:version": "changeset version && node scripts/sync-version.mjs && npm install --package-lock-only --ignore-scripts"
   },

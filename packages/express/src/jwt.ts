@@ -1,5 +1,31 @@
-import { jwtVerify, SignJWT, type JWTPayload } from "jose";
+import { jwtVerify, SignJWT } from "jose";
 import type { JwtConfig } from "@websec-kit/core";
+
+/**
+ * The claims of a token: the same shape as jose's JWTPayload, declared here
+ * so the published type declarations don't import from jose. jose is
+ * ESM-only, and TypeScript projects that compile to CommonJS (node16
+ * resolution) reject a .d.cts that imports types from an ESM-only package
+ * (TS1479). Found by npm run verify:install.
+ */
+interface JwtClaims {
+  /** Issuer. */
+  iss?: string;
+  /** Subject: usually the user id. */
+  sub?: string;
+  /** Audience. */
+  aud?: string | string[];
+  /** Token id. */
+  jti?: string;
+  /** Not before (seconds since the epoch). */
+  nbf?: number;
+  /** Expiry (seconds since the epoch). */
+  exp?: number;
+  /** Issued at (seconds since the epoch). */
+  iat?: number;
+  /** Any other claim. */
+  [claim: string]: unknown;
+}
 
 /** One generic error for every verification failure. It never contains the token. */
 export class TokenError extends Error {
@@ -31,7 +57,7 @@ function settings(): JwtSettings {
  * Signs a short-lived HMAC token (HS256 by default) with JWT_SECRET. Sets
  * iat and exp (jwt.expiresIn, "15m" by default), plus iss/aud when configured.
  */
-export async function signToken(claims: JWTPayload): Promise<string> {
+export async function signToken(claims: JwtClaims): Promise<string> {
   const { config, key } = settings();
   let builder = new SignJWT(claims)
     .setProtectedHeader({ alg: config.algorithm, typ: "JWT" })
@@ -48,7 +74,7 @@ export async function signToken(claims: JWTPayload): Promise<string> {
  * HMAC/RSA confusion attacks. exp and iat are required, and a token older
  * than jwt.expiresIn is refused even if its own exp is later.
  */
-export async function verifyToken(token: string): Promise<JWTPayload> {
+export async function verifyToken(token: string): Promise<JwtClaims> {
   const { config, key } = settings();
   try {
     const { payload } = await jwtVerify(token, key, {

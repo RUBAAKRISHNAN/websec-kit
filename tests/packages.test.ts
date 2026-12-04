@@ -158,6 +158,17 @@ describe.each(PACKAGES)("$name tarball", ({ dir, name }) => {
     }
   });
 
+  it("has CommonJS type declarations that import no ESM-only package", () => {
+    // jose is ESM-only: a .d.cts importing it breaks TypeScript projects
+    // that compile to CommonJS (TS1479). Found by npm run verify:install.
+    const bad = [...get().files]
+      .filter(
+        ([p, data]) => p.endsWith(".d.cts") && /from ['"]jose['"]/.test(data.toString("utf8")),
+      )
+      .map(([p]) => p);
+    expect(bad).toEqual([]);
+  });
+
   it("contains no local paths, home folder or user name", () => {
     const user = userInfo().username;
     const needles = [
