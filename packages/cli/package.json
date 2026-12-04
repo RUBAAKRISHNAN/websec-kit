@@ -1,6 +1,11 @@
 {
   "name": "websec",
   "version": "0.0.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/OWNER/REPO.git",
+    "directory": "packages/cli"
+  },
   "description": "websec CLI: set up websec-kit in a project and audit a codebase or running site.",
   "license": "MIT",
   "type": "module",

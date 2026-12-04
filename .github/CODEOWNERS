@@ -9,3 +9,12 @@
 /.github/ @OWNER
 /.changeset/ @OWNER
 /SECURITY.md @OWNER
+
+# Scanner settings and the tests that guard the workflows: a pull request
+# could otherwise relax the checks that run on it.
+/.gitleaks.toml @OWNER
+/.semgrepignore @OWNER
+/.zap/ @OWNER
+/scripts/ @OWNER
+/tests/workflows.test.ts @OWNER
+/tests/workflow-rules.ts @OWNER

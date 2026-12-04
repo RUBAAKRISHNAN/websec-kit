@@ -1,6 +1,11 @@
 {
   "name": "websec-kit",
   "version": "0.0.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/OWNER/REPO.git",
+    "directory": "packages/express"
+  },
   "description": "Strong-default security middleware for Express: headers, CORS, rate limiting, CSRF, input sanitizing, validation and safe errors in one call.",
   "license": "MIT",
   "type": "module",

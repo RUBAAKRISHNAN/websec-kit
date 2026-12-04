@@ -3,10 +3,38 @@
 Everything here runs on GitHub Actions after the repository is pushed. Each
 workflow has read-only permissions by default (`contents: read`), checks out
 the code without keeping the token (`persist-credentials: false`), pins every
-action to a full commit SHA and every container image to a digest, and has a
-time limit. No workflow takes a URL or other free text as input, and none runs
-on `pull_request_target`. `tests/workflows.test.ts` (part of `npm run check`)
-fails if any of these rules is broken.
+action to a full commit SHA and every container image to a digest, runs on a
+pinned GitHub-hosted Ubuntu image, and has a time limit. No workflow takes a
+URL or other free text as input, and none runs on `pull_request_target`.
+
+`tests/workflows.test.ts` (part of `npm run check`) reads the workflow files
+and fails if one of them:
+
+- has top-level permissions other than exactly `contents: read`, or no
+  concurrency group (pull request runs must cancel outdated ones; a release
+  must never be cancelled);
+- uses `pull_request_target`, a `schedule` outside `security.yml`, or a
+  manual (`workflow_dispatch`) input that is not a boolean;
+- has a `uses:` that is not a 40-character SHA followed by a `# vX` comment,
+  or a local `./` action;
+- has an image that is not pinned by digest in a `*_IMAGE` variable, a
+  `container:` or a `services:` entry;
+- has a `${{ }}` expression inside `run:`, an action's `script:`,
+  `working-directory:` or `shell:`, or reads the `secrets` context at all;
+- has a job without `timeout-minutes` or not on `ubuntu-XX.YY`;
+- has a checkout that keeps credentials (unless a `# needs credentials:`
+  comment just above it says why);
+- can publish (npm, pnpm, yarn or changeset publish without `--dry-run`, or
+  a publishing action) outside the `npm-publish` environment; in
+  `release.yml`, the publishing job must also run only on a `v*` tag and
+  must not check out or install code, and manual runs must default to a dry
+  run.
+
+It checks what the files say, not what GitHub does with them. An image
+written directly into a script (rather than through a `*_IMAGE` variable) is
+not checked, nor whether a SHA really belongs to the tag in its comment:
+each was looked up in the action's own repository when it was pinned, and
+Dependabot updates SHA and comment together.
 
 These checks reduce risk; they do not prove the project is secure.
 
@@ -120,8 +148,12 @@ its own job, so one failure never hides another.
 1. Create the repository on GitHub and push `main`.
 2. Replace the placeholders:
    - `OWNER/REPO` in the CI badge in `README.md`;
-   - `@OWNER` in `.github/CODEOWNERS`.
-   - `OWNER/REPO` in `.github/ISSUE_TEMPLATE/config.yml`.
+   - `@OWNER` in `.github/CODEOWNERS`;
+   - `OWNER/REPO` in `.github/ISSUE_TEMPLATE/config.yml`;
+   - `OWNER/REPO` in the `repository.url` of the four
+     `packages/*/package.json` files (npm provenance requires it to match
+     the repository exactly, including case; the release check refuses the
+     placeholder).
 3. Settings → Code security: turn on **Dependabot alerts**, **Dependabot
    security updates**, **Private vulnerability reporting** and, for a public
    repository, **Secret scanning** and **Push protection**.
@@ -133,11 +165,17 @@ its own job, so one failure never hides another.
    two accepted alerts never appear, remove them.
 6. Settings → Branches: protect `main` (require a pull request; require the
    status checks `Node 22`, `Node 24`, `Dependency audit and signatures`,
-   `Secret scan (gitleaks, full history)`, `Semgrep (OWASP Top 10, JS, TS,
-Node.js)`, `CodeQL (security-extended)` and `ZAP baseline (protected app)`;
+   `Secret scan (gitleaks, full history)`,
+   `Semgrep (OWASP Top 10, JS, TS, Node.js)`, `CodeQL (security-extended)`
+   and `ZAP baseline (protected app)`; require review from code owners;
    block force pushes).
-7. For releases, follow "Releasing" in `docs/releasing.md` (environment
-   `npm-publish` with required reviewer, npm trusted publishing).
+7. Settings → Rules → Rulesets: add a **tag ruleset** for `v*` that only you
+   can bypass (restrict creation, updates and deletion), so nobody else can
+   push or move a release tag.
+8. For releases, follow "One-time setup" in `docs/releasing.md`. Create the
+   `npm-publish` environment **before** the first tag: if a workflow names an
+   environment that doesn't exist, GitHub creates it on the fly with no
+   protection rules, and the publish job would run without approval.
 
 Workflow syntax and behaviour can only be fully verified by real runs on
 GitHub; locally, `tests/workflows.test.ts` checks the rules, and gitleaks and

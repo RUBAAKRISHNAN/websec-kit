@@ -1,6 +1,11 @@
 {
   "name": "@websec-kit/core",
   "version": "0.0.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/OWNER/REPO.git",
+    "directory": "packages/core"
+  },
   "description": "Config schema, secure defaults and shared types for websec-kit.",
   "license": "MIT",
   "type": "module",

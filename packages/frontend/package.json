@@ -1,6 +1,11 @@
 {
   "name": "@websec-kit/frontend",
   "version": "0.0.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/OWNER/REPO.git",
+    "directory": "packages/frontend"
+  },
   "description": "Browser helpers for websec-kit: HTML sanitizing, CSRF-aware fetch and safe links.",
   "license": "MIT",
   "type": "module",

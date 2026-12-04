@@ -70,20 +70,33 @@ jobs:
           rm gitleaks.tar.gz
       # Proves the config still catches secrets: a random, never-used
       # GitHub-token-shaped value is planted in a temp folder OUTSIDE the
-      # repository, and the scan must fail on it.
+      # repository, and the scan must exit with 1 (leaks found) and report it.
       - name: Self-test (a planted fake secret must be caught)
         run: |
           planted="$(mktemp -d)"
-          mkdir -p "${planted}/src"
+          mkdir -p "${planted}/src" "${RUNNER_TEMP}/no-ignore"
           printf 'const token = "ghp_%s";\n' "$(openssl rand -hex 18)" > "${planted}/src/config.js"
-          if "${RUNNER_TEMP}/gitleaks/gitleaks" dir "${planted}" --config .gitleaks.toml --no-banner --redact; then
-            echo "::error::gitleaks did not catch the planted secret; the config is broken."
+          status=0
+          "${RUNNER_TEMP}/gitleaks/gitleaks" dir "${planted}/src" --config .gitleaks.toml \
+            --gitleaks-ignore-path "${RUNNER_TEMP}/no-ignore" --ignore-gitleaks-allow \
+            --no-banner --redact --report-format json --report-path "${planted}/report.json" || status=$?
+          if [ "${status}" -ne 1 ] || ! grep -q '"RuleID"' "${planted}/report.json"; then
+            echo "::error::gitleaks did not catch the planted secret (exit ${status}); the config is broken."
             exit 1
           fi
           rm -rf "${planted}"
+      # A pull request can't silence its own findings: inline gitleaks:allow
+      # comments are ignored, and a .gitleaksignore file anywhere in the repo
+      # is refused (an empty folder is used as the ignore path instead).
       - name: Scan the whole git history
         run: |
-          "${RUNNER_TEMP}/gitleaks/gitleaks" git . --config .gitleaks.toml --no-banner --redact --verbose
+          if find . -name .gitleaksignore -not -path "./node_modules/*" | grep -q .; then
+            echo "::error::.gitleaksignore is not allowed; remove the secret and rotate it instead."
+            exit 1
+          fi
+          "${RUNNER_TEMP}/gitleaks/gitleaks" git . --config .gitleaks.toml \
+            --gitleaks-ignore-path "${RUNNER_TEMP}/no-ignore" --ignore-gitleaks-allow \
+            --no-banner --redact --verbose
 
   semgrep:
     name: Semgrep (OWASP Top 10, JS, TS, Node.js)
@@ -98,7 +111,7 @@ jobs:
           persist-credentials: false
       # Community rules from the public registry; no account, no token,
       # metrics off. The source is mounted read-only. Exclusions:
-      # .semgrepignore (only examples/vulnerable-app).
+      # .semgrepignore (build output and examples/vulnerable-app only).
       - name: Scan
         run: |
           docker run --rm -v "${GITHUB_WORKSPACE}:/src:ro" -w /src "${SEMGREP_IMAGE}" \
@@ -155,19 +168,27 @@ jobs:
           npm ci
           npm run build
       # The app runs in strict mode on 127.0.0.1 only, with throwaway secrets
-      # generated here (never repository secrets). ZAP shares the runner's
-      # network to reach it; the target is fixed, never an input.
+      # generated here (never repository secrets; masked in the log anyway).
+      # ZAP shares the runner's network (--network host) only because the app
+      # listens on loopback; the target is fixed, never an input, and the
+      # baseline scan is passive. app.log stays on the runner (not uploaded).
       - name: Start the protected app and scan it
         run: |
           mkdir -p zap-out
           chmod 777 zap-out # the ZAP container runs as its own user
           cp .zap/rules.tsv zap-out/rules.tsv
+          session_secret="$(openssl rand -base64 48)"
+          csrf_secret="$(openssl rand -base64 48)"
+          jwt_secret="$(openssl rand -base64 48)"
+          echo "::add-mask::${session_secret}"
+          echo "::add-mask::${csrf_secret}"
+          echo "::add-mask::${jwt_secret}"
           NODE_ENV=production \
-          SESSION_SECRET="$(openssl rand -base64 48)" \
-          CSRF_SECRET="$(openssl rand -base64 48)" \
-          JWT_SECRET="$(openssl rand -base64 48)" \
+          SESSION_SECRET="${session_secret}" \
+          CSRF_SECRET="${csrf_secret}" \
+          JWT_SECRET="${jwt_secret}" \
           PORT=3002 \
-            nohup node examples/protected-app/src/server.js > zap-out/app.log 2>&1 &
+            nohup node examples/protected-app/src/server.js > app.log 2>&1 &
           for i in $(seq 1 30); do
             curl -fsS -o /dev/null http://127.0.0.1:3002/csrf-token && break
             sleep 1
@@ -214,7 +235,7 @@ jobs:
         run: |
           mkdir -p zap-out
           chmod 777 zap-out
-          PORT=3001 nohup node examples/vulnerable-app/src/server.js > zap-out/app.log 2>&1 &
+          PORT=3001 nohup node examples/vulnerable-app/src/server.js > app.log 2>&1 &
           for i in $(seq 1 30); do
             curl -fsS -o /dev/null http://127.0.0.1:3001/greet && break
             sleep 1

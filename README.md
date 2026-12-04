@@ -61,11 +61,12 @@ Requires Node.js 22 or newer: `websec-kit` itself declares `^22.22.2 || >=24.15.
 and the demo apps need `node:sqlite` (unflagged from 22.13.0; it prints an
 `ExperimentalWarning`). CI runs on the newest Node 22 and Node 24
 ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)); security scans are
-described in [docs/ci-security.md](./docs/ci-security.md).
+described in [docs/ci-security.md](./docs/ci-security.md), and releases in
+[docs/releasing.md](./docs/releasing.md).
 
 ```sh
 npm install
-npm run check          # build, lint, typecheck, package tests
+npm run check          # build, lint, typecheck, package tests, workflow-rule tests
 npm run test:attacks   # attack simulations against the demo apps (kept separate: about 30 s)
 ```
 

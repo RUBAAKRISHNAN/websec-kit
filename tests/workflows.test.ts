@@ -32,13 +32,6 @@ describe("the real workflow files", () => {
   it("Semgrep skips only build output and the vulnerable demo", () => {
     expect(checkSemgrepIgnore(readFileSync(join(root, ".semgrepignore"), "utf8"))).toEqual([]);
   });
-
-  it("the release publish job needs the npm-publish environment and can't run from a branch", () => {
-    const text = read("release.yml");
-    expect(text).toMatch(/environment: npm-publish/);
-    expect(text).toMatch(/startsWith\(github\.ref, 'refs\/tags\/v'\)/);
-    expect(text).toMatch(/dry_run:[\s\S]*?default: true/);
-  });
 });
 
 /** Writes a broken copy to a temp folder, reads it back, and checks it. */
@@ -147,7 +140,7 @@ describe("broken copies are caught (temp folder only)", () => {
   it("a release that can publish without the npm-publish environment", () => {
     const problems = checkBroken("release.yml", "    environment: npm-publish\n", "");
     expect(problems).toContainEqual(
-      expect.stringContaining("npm publish outside the npm-publish environment"),
+      expect.stringContaining("publish outside the npm-publish environment"),
     );
     expect(problems).toContainEqual(
       expect.stringContaining("id-token: write outside the npm-publish environment"),
@@ -209,5 +202,173 @@ describe("scanner configs: broken copies are caught", () => {
   it("Semgrep excluding the protected app or library code", () => {
     const text = `${readFileSync(join(root, ".semgrepignore"), "utf8")}\nexamples/protected-app/\npackages/\n`;
     expect(checkSemgrepIgnore(text)).toHaveLength(2);
+  });
+});
+
+const SHA = "0123456789abcdef0123456789abcdef01234567";
+
+describe("broken copies: injection sinks, pins and runners", () => {
+  it("an expression inside an action's script input", () => {
+    const problems = checkBroken(
+      "ci.yml",
+      "      - name: Install (exactly the lockfile)\n",
+      `      - uses: actions/github-script@${SHA} # v8.0.0\n        with:\n          script: console.log("\${{ github.event.issue.title }}")\n      - name: Install (exactly the lockfile)\n`,
+    );
+    expect(problems).toContainEqual(expect.stringContaining("expression inside with.script"));
+  });
+
+  it.each(["working-directory", "shell"])("an expression in a step's %s", (key) => {
+    const problems = checkBroken(
+      "ci.yml",
+      "        run: npm ci\n",
+      `        run: npm ci\n        ${key}: \${{ github.head_ref }}\n`,
+    );
+    expect(problems).toContainEqual(expect.stringContaining(`expression inside ${key}`));
+  });
+
+  it("a local action (its code would come from the pull request)", () => {
+    const problems = checkBroken(
+      "ci.yml",
+      /actions\/setup-node@\S+ # v7\.2\.0/,
+      "./.github/actions/setup",
+    );
+    expect(problems).toContainEqual(expect.stringContaining("local action"));
+  });
+
+  it("a SHA without its version comment", () => {
+    const problems = checkBroken(
+      "ci.yml",
+      "@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
+      "@3d3c42e5aac5ba805825da76410c181273ba90b1",
+    );
+    expect(problems).toContainEqual(expect.stringContaining("no # vX version comment"));
+  });
+
+  it("a container image by tag in an *_IMAGE variable", () => {
+    const problems = checkBroken(
+      "security.yml",
+      /semgrep\/semgrep@sha256:[0-9a-f]{64}/,
+      "semgrep/semgrep:latest",
+    );
+    expect(problems).toContainEqual(expect.stringContaining("image not pinned by digest"));
+  });
+
+  it("a job container or service image by tag", () => {
+    const problems = checkBroken(
+      "ci.yml",
+      "    timeout-minutes: 30\n",
+      "    timeout-minutes: 30\n    container: node:24\n    services:\n      db:\n        image: postgres:17\n",
+    );
+    expect(problems.filter((p) => p.includes("image not pinned by digest"))).toHaveLength(2);
+  });
+
+  it("a runner that isn't GitHub-hosted Linux", () => {
+    const problems = checkBroken("ci.yml", "runs-on: ubuntu-24.04", "runs-on: self-hosted");
+    expect(problems).toContainEqual(expect.stringContaining("not a GitHub-hosted Linux runner"));
+  });
+
+  it("a workflow_dispatch input that takes text (e.g. a URL to scan)", () => {
+    const problems = checkBroken(
+      "security.yml",
+      "  workflow_dispatch:\n",
+      "  workflow_dispatch:\n    inputs:\n      target:\n        type: string\n",
+    );
+    expect(problems).toContainEqual(expect.stringContaining("input target must be boolean"));
+  });
+
+  it("PR runs that are not cancelled when outdated", () => {
+    const problems = checkBroken(
+      "ci.yml",
+      "cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
+      "cancel-in-progress: false",
+    );
+    expect(problems).toContainEqual(expect.stringContaining("cancel-in-progress"));
+  });
+
+  it("a release that can be cancelled halfway", () => {
+    const problems = checkBroken(
+      "release.yml",
+      "cancel-in-progress: false",
+      "cancel-in-progress: true",
+    );
+    expect(problems).toContainEqual(expect.stringContaining("cancel-in-progress"));
+  });
+
+  it.each(["${{ toJSON(secrets) }}", "${{ secrets['NPM_TOKEN'] }}"])(
+    "a repository secret written as %s",
+    (expression) => {
+      const problems = checkBroken(
+        "release.yml",
+        "      - name: Publish (provenance via trusted publishing)\n",
+        `      - name: Publish (provenance via trusted publishing)\n        env:\n          ALL: "${expression}"\n`,
+      );
+      expect(problems).toContainEqual(expect.stringContaining("repository secret"));
+    },
+  );
+});
+
+describe("broken copies: publishing", () => {
+  it.each([
+    "pnpm publish",
+    "yarn npm publish",
+    "npx changeset publish # --dry-run",
+    "npm publish ./x.tgz && echo --dry-run",
+  ])("%s outside the npm-publish environment", (command) => {
+    const problems = checkBroken("ci.yml", "run: npm ci", `run: ${command}`);
+    expect(problems).toContainEqual(
+      expect.stringContaining("publish outside the npm-publish environment"),
+    );
+  });
+
+  it("a publishing action outside the npm-publish environment", () => {
+    const problems = checkBroken(
+      "ci.yml",
+      "      - name: Install (exactly the lockfile)\n",
+      `      - uses: changesets/action@${SHA} # v1.5.3\n      - name: Install (exactly the lockfile)\n`,
+    );
+    expect(problems).toContainEqual(
+      expect.stringContaining("publish outside the npm-publish environment"),
+    );
+  });
+
+  it("a publish job that can run from a branch", () => {
+    const problems = checkBroken("release.yml", / {4}if: >-\n(?: {6}.*\n)+/, "");
+    expect(problems).toContainEqual(expect.stringContaining("only on a v* tag"));
+  });
+
+  it("a manual release that publishes unless told otherwise", () => {
+    const problems = checkBroken("release.yml", "default: true", "default: false");
+    expect(problems).toContainEqual(expect.stringContaining("dry_run must default to true"));
+  });
+
+  it.each([
+    [
+      "a checkout",
+      `      - uses: actions/checkout@${SHA} # v7.0.1\n        with:\n          persist-credentials: false\n`,
+    ],
+    ["an npm install", "      - run: npm ci\n"],
+  ])("a publish job that runs project code (%s)", (_label, step) => {
+    const problems = checkBroken(
+      "release.yml",
+      "      - name: Check the tarballs and npm\n",
+      `${step}      - name: Check the tarballs and npm\n`,
+    );
+    expect(problems).toContainEqual(expect.stringContaining("must not check out or install"));
+  });
+});
+
+describe("scanner configs: more broken copies", () => {
+  it.each([
+    ["regexes", "[[allowlists]]\nregexes = ['''ghp_.*''']\n"],
+    ["stopwords", "[[allowlists]]\nstopwords = ['''token''']\n"],
+    ["commits", "[[allowlists]]\ncommits = ['''abc123''']\n"],
+  ])("a gitleaks allowlist by %s", (key, extra) => {
+    const text = `${readFileSync(join(root, ".gitleaks.toml"), "utf8")}\n${extra}`;
+    expect(checkGitleaksConfig(text)).toContainEqual(expect.stringContaining(key));
+  });
+
+  it("a gitleaks allowlist path that climbs out of a fixture folder", () => {
+    const text = `${readFileSync(join(root, ".gitleaks.toml"), "utf8")}\n[[allowlists]]\npaths = ['''examples/../packages/core/src/''']\n`;
+    expect(checkGitleaksConfig(text)).toContainEqual(expect.stringContaining(".."));
   });
 });
