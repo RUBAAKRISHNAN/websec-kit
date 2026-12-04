@@ -5,7 +5,9 @@
 # Every rule NOT listed keeps its default (WARN), and any WARN or FAIL fails
 # the job. Only alerts accepted on purpose are listed, each with a reason.
 #
-# These two were predicted from the app's real response headers (checked
-# with curl against the app in strict mode), not yet from a ZAP run in CI:
-# confirm or remove them after the first run (see docs/ci-security.md).
-90004	IGNORE	(Insufficient Site Isolation Against Spectre: COOP and CORP are same-origin; COEP require-corp is not set by default because it breaks cross-origin images and embeds for typical apps.)
+# Checked against a real scan of the app in strict mode on 2026-12-04 (the
+# first CI run and the same image run locally). Both entries are INFO, so
+# they stay visible in the report but don't fail the job.
+
+10112	INFO	(Session Management Response Identified: ZAP reports that it recognised __Host-sid as the demo's session cookie, to configure its own session handling. It is detection, not a weakness; the cookie's flags are checked by rules that stay on and pass: 10010 HttpOnly, 10011 Secure, 10054 SameSite.)
+10049	INFO	(Non-Storable Content: rule 10049 reports the cache status of every response under one id, whether storable or not. After the fix it reports exactly the wanted state, Non-Storable (Cache-Control: no-store), for /, /robots.txt and /sitemap.xml. Kept visible as INFO; a regression to cacheable is caught by packages/express/test/cacheControl.test.ts and tests/protected-app.test.ts, not by this rule.)

@@ -134,13 +134,14 @@ its own job, so one failure never hides another.
   `zap-protected`. INFO alerts never fail. Each accepted alert has a reason.
 - `zap-vulnerable` is **evidence only** (`continue-on-error`): it shows what
   the same scan finds without websec-kit.
-- HTML and JSON reports are uploaded as artifacts (14 days).
+- HTML and JSON reports and the raw scan output are uploaded as artifacts
+  (14 days); the alert summary is also written to the job summary.
 - **Catches:** missing or weak security headers, insecure cookies, leaking
   errors and versions.
 - **Cannot catch:** injection, access control, anything needing a login (the
   baseline scan is passive and unauthenticated).
-- **Reading a failure:** the log lists each alert as `WARN-NEW` with its rule
-  id; the HTML artifact has the details. Fix the header or cookie, or, if the
+- **Reading a failure:** the job summary (and the log) lists each alert as
+  `WARN-NEW` with its rule id; the HTML artifact has the details. Fix the header or cookie, or, if the
   alert is accepted on purpose, add it to `.zap/rules.tsv` with a reason.
 
 ## First push checklist
@@ -159,8 +160,8 @@ its own job, so one failure never hides another.
    needs GitHub Advanced Security, or remove the `codeql` job).
 5. Open the **Actions** tab and check the first runs of **CI** and
    **Security**. For `zap-protected`, download the report: if it raises an
-   alert that is acceptable, add it to `.zap/rules.tsv` with a reason; if the
-   two accepted alerts never appear, remove them.
+   alert that is acceptable, add it to `.zap/rules.tsv` with a reason.
+   (Done for the first run on 2026-12-04: see `docs/push-notes.md`.)
 6. Settings → Branches: protect `main` (require a pull request; require the
    status checks `Node 22`, `Node 24`, `Dependency audit and signatures`,
    `Secret scan (gitleaks, full history)`,

@@ -93,3 +93,68 @@ https://github.com/RUBAAKRISHNAN/websec-kit.git, `git push -u origin main`,
 CI: Node 22 and Node 24 **success**. Security: every job **success**
 except ZAP baseline (protected app), still exit 2 (a WARN alert); the
 alert name is in the job log, which needs a signed-in account to read.
+
+## 8. ZAP baseline (protected app): made green
+
+**Reproduced locally** with the workflow's pinned image
+(`ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1…9437c`), the same rules file and
+options (`-c rules.tsv -m 2`), against the protected app in strict mode on
+127.0.0.1. Docker Desktop on Windows can't reach the host's loopback with
+`--network host`, so locally ZAP addressed it as
+`http://host.docker.internal:3002` (Docker forwards that to the app on
+127.0.0.1; the app's address and the CI target are unchanged). Local result
+before the fix: exit 2, matching CI:
+
+```text
+WARN-NEW: Storable and Cacheable Content [10049] x 3   (/, /robots.txt, /sitemap.xml)
+WARN-NEW: Session Management Response Identified [10112] x 1   (cookie __Host-sid)
+FAIL-NEW: 0  WARN-NEW: 2  INFO: 0  IGNORE: 0  PASS: 66
+```
+
+**10049, fixed (real gap), tests first:**
+
+- `/` is the page that sets each visitor's session cookie, and
+  `express.static` sent it as `public, max-age=0`: a shared cache could
+  store the response together with its `Set-Cookie`. The `/robots.txt` and
+  `/sitemap.xml` hits were websec 404 errors without any cache directive.
+- Kit (`websec-kit`, changeset minor): `sendError()` (every websec error
+  response) and `secureCookie()` now send `Cache-Control: no-store`; an app
+  can still set its own policy after `secureCookie()`. Ordinary responses
+  are untouched. Tests: `packages/express/test/cacheControl.test.ts`.
+- Demo: the protected app's static page is served with `no-store`. Test:
+  `tests/protected-app.test.ts` ("caching").
+- After the fix ZAP reports the same three URLs as **Non-Storable Content**,
+  still under rule 10049 (the rule reports the cache status of every
+  response, whatever it is).
+
+**Accepted, as INFO (still shown in the report, never fail the job):**
+
+- `10049`: after the fix it reports exactly the wanted state
+  (Non-Storable, `no-store`). A regression to cacheable is caught by the
+  tests above, not by this rule.
+- `10112`: ZAP recognising `__Host-sid` as the session cookie (to configure
+  its own session handling). Detection, not a weakness; the cookie's flags
+  are checked by rules that stay on and pass (10010 HttpOnly, 10011 Secure,
+  10054 SameSite).
+
+**Removed:** the old `90004` (Spectre site isolation) IGNORE entry. It was a
+prediction and never fired (IGNORE: 0), so it only risked hiding a future
+alert. Nothing else is ignored; the threshold (`-m 2`, any WARN fails), the
+target and the rule set are unchanged.
+
+**Local result after the fix:** exit 0.
+
+```text
+INFO: Non-Storable Content [10049] x 3
+INFO: Session Management Response Identified [10112] x 3
+FAIL-NEW: 0  WARN-NEW: 0  INFO: 2  IGNORE: 0  PASS: 66
+```
+
+**Workflow:** the ZAP step now writes its exit code and alert lines to the
+job summary (`$GITHUB_STEP_SUMMARY`) and uploads the raw output
+(`zap-output.txt`) with the reports. It takes ZAP's exit code through
+`PIPESTATUS`, so `tee` can't hide a failure.
+
+**Gates:** `npm run check` 1228 passed (1 skipped), `npm run test:attacks`
+200 passed, `npm audit` 0. `demo:results`: unchanged scores (24/100 and
+93/100); one source line number moved.

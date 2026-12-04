@@ -55,5 +55,9 @@ export function setSecureCookie(
     maxAge: options.maxAge ?? c.maxAge,
     ...(domain === undefined ? {} : { domain }),
   });
+  // A shared cache that stored this response would replay its Set-Cookie
+  // (someone's session or identity) to other visitors. The app can still set
+  // its own Cache-Control afterwards.
+  res.set("Cache-Control", "no-store");
   return finalName;
 }

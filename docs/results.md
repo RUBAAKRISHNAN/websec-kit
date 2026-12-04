@@ -35,7 +35,7 @@ Each check counts once in the score, however many places it fires.
 
 | Severity | Finding | Where | Why |
 | --- | --- | --- | --- |
-| medium | Possible SQL built from strings | src/app.js:272 | Deliberate: this is the test-only `/limits/search-concat` route (off unless `createApp({ limitsDemo: true })`), which exists to show that the kit cannot make concatenated SQL safe. Every real route uses parameters. |
+| medium | Possible SQL built from strings | src/app.js:279 | Deliberate: this is the test-only `/limits/search-concat` route (off unless `createApp({ limitsDemo: true })`), which exists to show that the kit cannot make concatenated SQL safe. Every real route uses parameters. |
 | low | NODE_ENV=production is not set anywhere in the project |  | True: nothing in the project sets NODE_ENV=production. The README tells you to set it where the app runs; doing it in an npm script needs shell-specific syntax, which this project avoids. websec-kit itself treats an unset NODE_ENV as production. |
 
 ## Skipped checks

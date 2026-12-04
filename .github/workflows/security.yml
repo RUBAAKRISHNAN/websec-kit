@@ -195,9 +195,24 @@ jobs:
           done
           curl -fsS -o /dev/null http://127.0.0.1:3002/csrf-token
           # Exit codes: 0 clean, 1 FAIL, 2 WARN, 3 ZAP error. Any of 1-3 fails the job.
+          # set +e and PIPESTATUS: the job must fail on ZAP's exit code, not
+          # on tee's, whether or not the shell runs with pipefail.
+          set +e
           docker run --rm --network host -v "${PWD}/zap-out:/zap/wrk:rw" "${ZAP_IMAGE}" \
             zap-baseline.py -t http://127.0.0.1:3002 -c rules.tsv -m 2 \
-              -r zap-protected.html -J zap-protected.json
+              -r zap-protected.html -J zap-protected.json 2>&1 | tee zap-out/zap-output.txt
+          status="${PIPESTATUS[0]}"
+          set -e
+          # The alert summary also goes into the job summary, so a failure can
+          # be read without downloading the artifact (which keeps the report).
+          {
+            echo "## ZAP baseline (protected app): exit ${status}"
+            echo "0 clean, 1 FAIL, 2 WARN, 3 ZAP error. Full report: the zap-protected artifact."
+            echo '```text'
+            grep -E '^(FAIL-NEW|FAIL-INPROG|WARN-NEW|WARN-INPROG|INFO|IGNORE)' zap-out/zap-output.txt || echo "(no ZAP summary lines: see the step log)"
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
+          exit "${status}"
       - name: Upload ZAP reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -206,6 +221,7 @@ jobs:
           path: |
             zap-out/zap-protected.html
             zap-out/zap-protected.json
+            zap-out/zap-output.txt
           if-no-files-found: warn
           retention-days: 14
 

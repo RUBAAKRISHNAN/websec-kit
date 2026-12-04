@@ -45,7 +45,7 @@ the others are proven by unit tests.
 | Password guessing         | `authLimiter()`: 5 attempts per 15 minutes per IP, shared across all auth routes, successful attempts counted; fails closed (503) if a shared store is down (unit-tested in `store.test.ts`). | [brute-force.test.ts](../tests/attacks/brute-force.test.ts)                                 |
 | Cross-origin reads        | No CORS origin allowed by default; `*` with credentials is a config error.                                                                                                                    | [cors.test.ts](../tests/attacks/cors.test.ts)                                               |
 | Oversized bodies          | 100 kB JSON/form limits (413).                                                                                                                                                                | [oversized-body.test.ts](../tests/attacks/oversized-body.test.ts)                           |
-| Information leaks         | Generic JSON errors, no stack traces, no `X-Powered-By`, headers on errors and 404s.                                                                                                          | [info-leak.test.ts](../tests/attacks/info-leak.test.ts)                                     |
+| Information leaks         | Generic JSON errors (sent with `Cache-Control: no-store`), no stack traces, no `X-Powered-By`, headers on errors and 404s.                                                                    | [info-leak.test.ts](../tests/attacks/info-leak.test.ts)                                     |
 | IDOR                      | `requireOwner()` compares the resource owner with `req.user.id` (403; missing resources 404 or 403).                                                                                          | [idor.test.ts](../tests/attacks/idor.test.ts)                                               |
 | Weak password storage     | `hashPassword()`: argon2id, m=19 MiB, t=2, p=1, length capped at 1 KiB.                                                                                                                       | [weak-storage.test.ts](../tests/attacks/weak-storage.test.ts)                               |
 | Powerful browser features | `Permissions-Policy` turns off camera, microphone, geolocation, payment, USB, serial, HID and others for the page and its frames.                                                             | unit tests: [permissionsPolicy.test.ts](../packages/express/test/permissionsPolicy.test.ts) |
@@ -96,9 +96,10 @@ Not covered at all:
 
 Partial, by design:
 
-- **Header not set:** `Cross-Origin-Embedder-Policy`. The project's ZAP
-  scan accepts the alert with that reason (`.zap/rules.tsv`). Set it in your
-  app or proxy if you need it.
+- **Header not set:** `Cross-Origin-Embedder-Policy` (`require-corp` breaks
+  cross-origin images and embeds for typical apps). The project's ZAP
+  baseline scan raises no alert for it. Set it in your app or proxy if you
+  need cross-origin isolation.
 - **Permissions-Policy covers a fixed list** of powerful features (camera,
   microphone, geolocation, payment, USB and others); features it doesn't
   list keep the browser's defaults.

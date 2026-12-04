@@ -87,6 +87,24 @@ describe("protected app: session cookie", () => {
   });
 });
 
+describe("protected app: caching", () => {
+  let target: Target;
+  beforeAll(async () => {
+    target = await startApp("protected");
+  });
+  afterAll(() => (target as Target | undefined)?.close());
+
+  // The page sets each visitor's session cookie, so no cache may store it
+  // (ZAP baseline rule 10049 on the first CI run). Error pages neither.
+  it.each(["/", "/index.html", "/robots.txt"])(
+    "%s is sent with Cache-Control: no-store",
+    async (path) => {
+      const reply = await new Client(target).request(path);
+      expect(reply.headers.get("cache-control")).toBe("no-store");
+    },
+  );
+});
+
 describe("protected app: session store", () => {
   /** A fake request object and a cookie setter that records what was set. */
   function browser() {

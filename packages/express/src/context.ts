@@ -77,5 +77,8 @@ export function sendError(
   extra: { issues?: unknown[] } = {},
 ): void {
   const body: ErrorBody = { error: { code, message, requestId: requestIdOf(req), ...extra } };
+  // An error describes one request (it carries its id); no browser or shared
+  // cache may keep it, and a cached 403/404 would outlive the fix.
+  res.set("Cache-Control", "no-store");
   res.status(status).json(body);
 }

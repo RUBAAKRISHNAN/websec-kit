@@ -128,19 +128,19 @@ websec.protect(app, (app, security) => {
 
 ## Helpers
 
-| Helper                                          | What it does                                                                                                                               |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `security.authLimiter()`                        | Strict limiter for login, signup and password reset. One shared count for every route that uses it.                                        |
-| `security.guardBody(options?)`                  | Prototype-key, NoSQL and HTML checks for bodies read by a route's own parser (see "Custom body parsers").                                  |
-| `security.validate({ body, query, params })`    | Validates with any [Standard Schema](https://standardschema.dev) library (zod, valibot, arktype). The parsed values replace the originals. |
-| `security.requireAuth(verify)`                  | 401 unless `verify(req)` returns a user; sets `req.user`.                                                                                  |
-| `security.requireOwner(getOwnerId)`             | 403 unless the resource's owner is `req.user.id`.                                                                                          |
-| `security.guardParams()`                        | Checks route params (global middleware runs before Express fills `req.params`).                                                            |
-| `security.secureCookie(res, name, value)`       | HttpOnly, Secure, SameSite and the `__Host-` prefix when allowed.                                                                          |
-| `security.cspNonce()`                           | A fresh CSP nonce in `res.locals.nonce` for inline scripts on one page.                                                                    |
-| `security.csrfRoute()` / `csrfToken(req, res)`  | Hands out CSRF tokens.                                                                                                                     |
-| `hashPassword`, `verifyPassword`, `needsRehash` | argon2id with OWASP's parameters (m=19 MiB, t=2, p=1).                                                                                     |
-| `signToken`, `verifyToken`                      | Short-lived HS256 JWTs (jose). Only the configured algorithm is accepted.                                                                  |
+| Helper                                          | What it does                                                                                                                                      |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `security.authLimiter()`                        | Strict limiter for login, signup and password reset. One shared count for every route that uses it.                                               |
+| `security.guardBody(options?)`                  | Prototype-key, NoSQL and HTML checks for bodies read by a route's own parser (see "Custom body parsers").                                         |
+| `security.validate({ body, query, params })`    | Validates with any [Standard Schema](https://standardschema.dev) library (zod, valibot, arktype). The parsed values replace the originals.        |
+| `security.requireAuth(verify)`                  | 401 unless `verify(req)` returns a user; sets `req.user`.                                                                                         |
+| `security.requireOwner(getOwnerId)`             | 403 unless the resource's owner is `req.user.id`.                                                                                                 |
+| `security.guardParams()`                        | Checks route params (global middleware runs before Express fills `req.params`).                                                                   |
+| `security.secureCookie(res, name, value)`       | HttpOnly, Secure, SameSite and the `__Host-` prefix when allowed; marks the response `Cache-Control: no-store` (set your own after it if needed). |
+| `security.cspNonce()`                           | A fresh CSP nonce in `res.locals.nonce` for inline scripts on one page.                                                                           |
+| `security.csrfRoute()` / `csrfToken(req, res)`  | Hands out CSRF tokens.                                                                                                                            |
+| `hashPassword`, `verifyPassword`, `needsRehash` | argon2id with OWASP's parameters (m=19 MiB, t=2, p=1).                                                                                            |
+| `signToken`, `verifyToken`                      | Short-lived HS256 JWTs (jose). Only the configured algorithm is accepted.                                                                         |
 
 The same helpers are available as `websec.authLimiter()` and so on. They use
 the most recent `websec()` call.

@@ -68,7 +68,14 @@ export async function createApp(options = {}) {
     next();
   });
 
-  app.use(express.static(fileURLToPath(new URL("../public", import.meta.url))));
+  // SAFE (caching): the page goes out with each visitor's session cookie, so
+  // no browser or shared cache may store it (express.static would otherwise
+  // send "public, max-age=0").
+  app.use(
+    express.static(fileURLToPath(new URL("../public", import.meta.url)), {
+      setHeaders: (res) => res.setHeader("Cache-Control", "no-store"),
+    }),
+  );
   app.get("/csrf-token", security.csrfRoute());
 
   // SAFE (authentication): only a session the server created, holding a user id.
