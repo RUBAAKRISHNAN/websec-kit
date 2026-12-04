@@ -158,3 +158,8 @@ job summary (`$GITHUB_STEP_SUMMARY`) and uploads the raw output
 **Gates:** `npm run check` 1228 passed (1 skipped), `npm run test:attacks`
 200 passed, `npm audit` 0. `demo:results`: unchanged scores (24/100 and
 93/100); one source line number moved.
+
+### Third run (`92806cd`)
+
+CI: Node 22 and Node 24 **success**. Security: every job **success**,
+including ZAP baseline (protected app). First all-green run.
