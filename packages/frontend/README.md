@@ -12,6 +12,21 @@ Browser-side helpers that pair with [`websec-kit`](../express/README.md):
 | `safeStorage`, `createSafeStorage(kind)`      | localStorage for preferences, which refuses token-like keys.                                         |
 | `getCspNonce()`, `createTrustedTypesPolicy()` | CSP nonce and Trusted Types helpers.                                                                 |
 
+## In short
+
+- **What it is:** browser helpers that pair with `websec-kit`: HTML
+  sanitizing, a CSRF-aware `fetch`, safe links and storage.
+- **Install:** `npm install @websec-kit/frontend`
+- **Use:**
+
+```js
+import { sanitizeHtml, secureFetch } from "@websec-kit/frontend";
+element.innerHTML = sanitizeHtml(userHtml);
+await secureFetch("/api/notes", { method: "POST", body: JSON.stringify(note) });
+```
+
+Full documentation: the [project README](https://github.com/OWNER/REPO#readme).
+
 Works in current browsers. `sanitizeHtml`, `safeUrl`, `safeLinkProps`,
 `isSameOrigin` and `createSafeStorage` (memory only) also work in Node for
 server-side rendering. ESM and CommonJS builds, full TypeScript types.

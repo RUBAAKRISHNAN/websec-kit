@@ -1,14 +1,28 @@
 {
   "name": "@websec-kit/core",
   "version": "0.0.0",
+  "description": "Config schema, secure defaults and shared types for websec-kit.",
+  "keywords": [
+    "websec-kit",
+    "security",
+    "config",
+    "express",
+    "zod",
+    "secure-defaults"
+  ],
+  "homepage": "https://github.com/OWNER/REPO/tree/main/packages/core#readme",
+  "bugs": {
+    "url": "https://github.com/OWNER/REPO/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/OWNER/REPO.git",
     "directory": "packages/core"
   },
-  "description": "Config schema, secure defaults and shared types for websec-kit.",
   "license": "MIT",
+  "author": "websec-kit contributors",
   "type": "module",
+  "sideEffects": false,
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -26,11 +40,16 @@
     "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
-  "sideEffects": false,
   "engines": {
-    "node": ">=22"
+    "node": "^22.22.2 || >=24.15.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   },
   "scripts": {
     "build": "tsup"

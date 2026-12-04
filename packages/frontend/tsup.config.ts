@@ -13,7 +13,9 @@ const browserWindow = fileURLToPath(new URL("./src/env/window.browser.ts", impor
 
 const shared: Options = {
   format: ["esm", "cjs"],
-  sourcemap: true,
+  // No source maps: they would point at src/, which is not published,
+  // and embed local paths.
+  sourcemap: false,
   // `npm run build` empties dist first; the two builds run in parallel, so
   // neither may clean the folder itself.
   clean: false,

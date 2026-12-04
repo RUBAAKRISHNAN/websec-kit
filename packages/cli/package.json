@@ -1,25 +1,47 @@
 {
   "name": "websec",
   "version": "0.0.0",
+  "description": "websec CLI: set up websec-kit in a project and audit a codebase or running site.",
+  "keywords": [
+    "websec-kit",
+    "security",
+    "cli",
+    "audit",
+    "express",
+    "owasp"
+  ],
+  "homepage": "https://github.com/OWNER/REPO/tree/main/packages/cli#readme",
+  "bugs": {
+    "url": "https://github.com/OWNER/REPO/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/OWNER/REPO.git",
     "directory": "packages/cli"
   },
-  "description": "websec CLI: set up websec-kit in a project and audit a codebase or running site.",
   "license": "MIT",
+  "author": "websec-kit contributors",
   "type": "module",
-  "files": [
-    "dist"
-  ],
-  "engines": {
-    "node": ">=22"
-  },
-  "scripts": {
-    "build": "tsup"
+  "exports": {
+    "./package.json": "./package.json"
   },
   "bin": {
     "websec": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": "^22.22.2 || >=24.15.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsup"
   },
   "dependencies": {
     "commander": "15.1.0"

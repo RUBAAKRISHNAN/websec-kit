@@ -8,7 +8,9 @@ export default defineConfig({
   // TypeScript 6 deprecates baseUrl, so we acknowledge the deprecation here
   // until tsup ships a release that no longer sets it.
   dts: { compilerOptions: { ignoreDeprecations: "6.0" } },
-  sourcemap: true,
+  // No source maps: they would point at src/, which is not published,
+  // and embed local paths.
+  sourcemap: false,
   clean: true,
   target: "node22",
 });

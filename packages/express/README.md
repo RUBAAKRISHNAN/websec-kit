@@ -2,7 +2,8 @@
 
 Security middleware for Express 4.21+ and 5 with strong defaults. One call
 adds security headers, CORS, rate limiting, body size limits, parameter
-pollution protection, NoSQL-operator blocking, input sanitizing, CSRF
+pollution protection, NoSQL-operator and prototype-pollution key blocking,
+input sanitizing, a restrictive Permissions-Policy, CSRF
 protection, request ids and safe logging, in a fixed and tested order.
 
 It is built only from well-known packages: `helmet`, `cors`,
@@ -13,6 +14,24 @@ most common web attacks by default. It does **not** make an application
 dependency updates still matter.
 
 > Status: early development, not published to npm yet.
+
+## In short
+
+- **What it is:** Express middleware that adds the common web protections
+  in one call, plus helpers (`validate`, `requireAuth`, `authLimiter`,
+  `hashPassword`...).
+- **Install:** `npm install websec-kit` (Express 4.21+ or 5 is a peer
+  dependency).
+- **Use:**
+
+```js
+const { websec } = require("websec-kit");
+const security = websec(); // headers, CORS, rate limits, CSRF, input checks
+app.use(security);
+app.use(security.errorHandler()); // after your routes
+```
+
+Full documentation: the [project README](https://github.com/OWNER/REPO#readme).
 
 ## Minimal example
 

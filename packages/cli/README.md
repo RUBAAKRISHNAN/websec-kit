@@ -12,6 +12,22 @@ with a fix for every finding.
 All websec-kit packages share one version (they are released together),
 so `websec --version` is also the websec-kit version `init` installs.
 
+## In short
+
+- **What it is:** a command-line tool: `websec init` sets up websec-kit in
+  an Express project, `websec audit` checks a codebase or a running site.
+- **Install:** `npm install --save-dev websec` (or run it once with your
+  package manager's runner).
+- **Use:**
+
+```sh
+websec init
+websec audit
+websec audit --url http://localhost:3000
+```
+
+Full documentation: the [project README](https://github.com/OWNER/REPO#readme).
+
 ## `websec init`
 
 ```sh

@@ -1,14 +1,30 @@
 {
   "name": "@websec-kit/frontend",
   "version": "0.0.0",
+  "description": "Browser helpers for websec-kit: HTML sanitizing, CSRF-aware fetch and safe links.",
+  "keywords": [
+    "websec-kit",
+    "security",
+    "xss",
+    "sanitize",
+    "dompurify",
+    "csrf",
+    "trusted-types",
+    "browser"
+  ],
+  "homepage": "https://github.com/OWNER/REPO/tree/main/packages/frontend#readme",
+  "bugs": {
+    "url": "https://github.com/OWNER/REPO/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/OWNER/REPO.git",
     "directory": "packages/frontend"
   },
-  "description": "Browser helpers for websec-kit: HTML sanitizing, CSRF-aware fetch and safe links.",
   "license": "MIT",
+  "author": "websec-kit contributors",
   "type": "module",
+  "sideEffects": false,
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -42,11 +58,16 @@
     "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
-  "sideEffects": false,
   "engines": {
     "node": "^22.22.2 || >=24.15.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   },
   "scripts": {
     "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsup"

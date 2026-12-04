@@ -22,7 +22,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run packages tests/workflows tests/docs",
+    "test": "vitest run packages tests/workflows tests/docs tests/packages",
     "test:watch": "vitest",
     "check": "npm run build && npm run lint && npm run typecheck && npm run test",
     "test:coverage": "vitest run packages --coverage",
@@ -32,6 +32,7 @@
     "release:version": "changeset version && node scripts/sync-version.mjs && npm install --package-lock-only --ignore-scripts"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "0.18.5",
     "@changesets/cli": "3.1.0",
     "@eslint/js": "10.0.1",
     "@types/jsdom": "30.0.0",
@@ -42,6 +43,7 @@
     "globals": "17.15.0",
     "jsdom": "31.0.1",
     "prettier": "3.10.2",
+    "publint": "0.3.25",
     "tsup": "8.5.1",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",

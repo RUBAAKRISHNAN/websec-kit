@@ -1,14 +1,32 @@
 {
   "name": "websec-kit",
   "version": "0.0.0",
+  "description": "Strong-default security middleware for Express: headers, CORS, rate limiting, CSRF, input sanitizing, validation and safe errors in one call.",
+  "keywords": [
+    "express",
+    "security",
+    "middleware",
+    "helmet",
+    "csrf",
+    "cors",
+    "rate-limit",
+    "xss",
+    "sanitize",
+    "owasp"
+  ],
+  "homepage": "https://github.com/OWNER/REPO/tree/main/packages/express#readme",
+  "bugs": {
+    "url": "https://github.com/OWNER/REPO/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/OWNER/REPO.git",
     "directory": "packages/express"
   },
-  "description": "Strong-default security middleware for Express: headers, CORS, rate limiting, CSRF, input sanitizing, validation and safe errors in one call.",
   "license": "MIT",
+  "author": "websec-kit contributors",
   "type": "module",
+  "sideEffects": false,
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -26,11 +44,16 @@
     "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
-  "sideEffects": false,
   "engines": {
     "node": "^22.22.2 || >=24.15.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   },
   "scripts": {
     "build": "tsup"

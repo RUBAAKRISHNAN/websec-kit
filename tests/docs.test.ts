@@ -24,7 +24,7 @@ const docFiles = [
   ...readdirSync(join(root, "docs"))
     .filter((f) => f.endsWith(".md"))
     .map((f) => join(root, "docs", f)),
-  ...["express", "frontend", "cli"].map((dir) => join(root, "packages", dir, "README.md")),
+  ...["core", "express", "frontend", "cli"].map((dir) => join(root, "packages", dir, "README.md")),
 ];
 const allDocs = docFiles.map((f) => readFileSync(f, "utf8")).join("\n");
 
