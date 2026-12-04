@@ -1,0 +1,10 @@
+{
+  "name": "websec-demo-shared",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Seed data shared by the websec-kit demo apps. Not published.",
+  "type": "module",
+  "exports": {
+    ".": "./seed.js"
+  }
+}

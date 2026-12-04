@@ -8,12 +8,23 @@
     "noEmit": true,
     // DOM types for packages/frontend (browser code); Node packages don't use them.
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    // The demo apps in examples/ are plain JavaScript (run with plain node);
+    // their JSDoc types are checked too.
+    "allowJs": true,
+    "checkJs": true,
     "paths": {
       "@websec-kit/core": ["./packages/core/src/index.ts"],
       "websec-kit": ["./packages/express/src/index.ts"],
       "@websec-kit/frontend": ["./packages/frontend/src/index.ts"]
     }
   },
-  "include": ["packages/*/src/**/*.ts", "packages/*/test/**/*.ts", "tests/**/*.ts", "*.config.ts"],
+  "include": [
+    "packages/*/src/**/*.ts",
+    "packages/*/test/**/*.ts",
+    "tests/**/*.ts",
+    "*.config.ts",
+    "examples/*/src/**/*.js",
+    "examples/shared/*.js"
+  ],
   "exclude": ["**/dist/**", "**/node_modules/**"]
 }
