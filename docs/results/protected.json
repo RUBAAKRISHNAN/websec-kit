@@ -1,0 +1,36 @@
+{
+  "score": 93,
+  "findings": [
+    {
+      "id": "sql-string-building",
+      "severity": "medium",
+      "title": "Possible SQL built from strings",
+      "detail": "If a value in the string comes from a request, this is SQL injection.",
+      "fix": "Use parameters: db.all(\"SELECT * FROM users WHERE name = ?\", [name]), or your query builder's placeholders.",
+      "location": "src/app.js:233"
+    },
+    {
+      "id": "node-env-not-production",
+      "severity": "low",
+      "title": "NODE_ENV=production is not set anywhere in the project",
+      "detail": "Without it Express shows stack traces in error pages. (websec-kit itself fails closed and uses production rules when NODE_ENV is unset.)",
+      "fix": "Set NODE_ENV=production where the app is deployed: the start script, Dockerfile (\"ENV NODE_ENV=production\") or the host's settings."
+    }
+  ],
+  "skipped": [
+    {
+      "id": "dependencies",
+      "reason": "no package-lock.json (npm audit needs one)"
+    },
+    {
+      "id": "hsts",
+      "reason": "HSTS only applies to https URLs"
+    },
+    {
+      "id": "https-redirect",
+      "reason": "not applicable on localhost"
+    }
+  ],
+  "scannedDir": "examples/protected-app",
+  "checkedUrl": "http://127.0.0.1:<port>/"
+}

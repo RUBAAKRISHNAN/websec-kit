@@ -33,13 +33,32 @@ cookies must be secure and `SESSION_SECRET`, `CSRF_SECRET` and `JWT_SECRET`
 must be set, each at least 32 characters. For local work, run with
 `NODE_ENV=development`.
 
+## Try it yourself
+
+After `npm ci` and `npm run build`, in three terminals:
+
+```sh
+npm start --workspace vulnerable-app     # http://127.0.0.1:3001, INTENTIONALLY INSECURE (loopback only)
+npm run demo --workspace protected-app   # http://127.0.0.1:3002, the same routes with websec-kit
+npm run test:attacks                     # every attack: exploits the first, fails on the second
+```
+
+The attack tests start their own copies of both apps, so the third command
+also works on its own. `npm run demo:results` runs `websec audit` against
+both apps and writes the before/after scores to
+[docs/results.md](./docs/results.md).
+[tests/attacks/limits.test.ts](./tests/attacks/limits.test.ts) shows what
+the kit does **not** do for you: you still need parameterized queries and
+ownership checks.
+
 ## Development
 
 Requires Node.js 22 or newer. CI runs on Node 22 and 24.
 
 ```sh
 npm install
-npm run check
+npm run check          # build, lint, typecheck, package tests
+npm run test:attacks   # attack simulations against the demo apps (kept separate: about 30 s)
 ```
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) and [SECURITY.md](./SECURITY.md).

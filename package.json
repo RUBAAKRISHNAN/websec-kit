@@ -26,7 +26,8 @@
     "test:watch": "vitest",
     "check": "npm run build && npm run lint && npm run typecheck && npm run test",
     "test:coverage": "vitest run packages --coverage",
-    "test:attacks": "vitest run tests"
+    "test:attacks": "vitest run tests",
+    "demo:results": "node scripts/generate-results.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

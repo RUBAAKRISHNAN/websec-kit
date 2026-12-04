@@ -1,0 +1,100 @@
+{
+  "score": 24,
+  "findings": [
+    {
+      "id": "cors-reflects-origin-with-credentials",
+      "severity": "critical",
+      "title": "CORS allows ANY site to read responses with the user's cookies",
+      "detail": "The server echoed our made-up origin https://websec-audit.invalid and allows credentials, so any website can read logged-in users' data.",
+      "fix": "List the exact origins that may call the API (websec-kit cors.origins); never reflect the Origin header."
+    },
+    {
+      "id": "missing-security-headers",
+      "severity": "high",
+      "title": "No security headers middleware",
+      "detail": "Without CSP, HSTS, nosniff and frame protection, XSS and clickjacking are easier to exploit.",
+      "fix": "Run `websec init` (or add helmet) and app.use() it before your routes."
+    },
+    {
+      "id": "missing-csrf",
+      "severity": "high",
+      "title": "No CSRF protection",
+      "detail": "With cookie sessions, another site can submit forms to your app as the logged-in user.",
+      "fix": "Use websec-kit's CSRF protection (on by default), or csrf-csrf."
+    },
+    {
+      "id": "no-rate-limit",
+      "severity": "high",
+      "title": "No rate limit: 150 quick requests were all answered",
+      "detail": "Without a limit, passwords can be guessed and pages scraped at full speed.",
+      "fix": "Use websec-kit's global rate limit and security.authLimiter() on login routes (or express-rate-limit)."
+    },
+    {
+      "id": "missing-rate-limit",
+      "severity": "medium",
+      "title": "No rate limiting",
+      "detail": "Login and signup routes can be brute-forced at full speed.",
+      "fix": "Use websec-kit (global limit plus security.authLimiter() on auth routes), or express-rate-limit."
+    },
+    {
+      "id": "sql-string-building",
+      "severity": "medium",
+      "title": "Possible SQL built from strings",
+      "detail": "If a value in the string comes from a request, this is SQL injection.",
+      "fix": "Use parameters: db.all(\"SELECT * FROM users WHERE name = ?\", [name]), or your query builder's placeholders.",
+      "location": "src/app.js:119"
+    },
+    {
+      "id": "sql-string-building",
+      "severity": "medium",
+      "title": "Possible SQL built from strings",
+      "detail": "If a value in the string comes from a request, this is SQL injection.",
+      "fix": "Use parameters: db.all(\"SELECT * FROM users WHERE name = ?\", [name]), or your query builder's placeholders.",
+      "location": "src/app.js:151"
+    },
+    {
+      "id": "frame-protection-missing",
+      "severity": "medium",
+      "title": "Pages can be framed by any site",
+      "detail": "Another site can show your page in an invisible frame and trick users into clicking (clickjacking).",
+      "fix": "Send CSP frame-ancestors 'none' (and X-Frame-Options: DENY for old browsers)."
+    },
+    {
+      "id": "node-env-not-production",
+      "severity": "low",
+      "title": "NODE_ENV=production is not set anywhere in the project",
+      "detail": "Without it Express shows stack traces in error pages. (websec-kit itself fails closed and uses production rules when NODE_ENV is unset.)",
+      "fix": "Set NODE_ENV=production where the app is deployed: the start script, Dockerfile (\"ENV NODE_ENV=production\") or the host's settings."
+    },
+    {
+      "id": "referrer-policy-missing",
+      "severity": "low",
+      "title": "No Referrer-Policy header",
+      "detail": "Full URLs (which can contain ids or tokens) are sent to other sites in the Referer header.",
+      "fix": "Send Referrer-Policy: no-referrer (or strict-origin-when-cross-origin)."
+    },
+    {
+      "id": "x-powered-by",
+      "severity": "low",
+      "title": "X-Powered-By reveals the framework",
+      "detail": "X-Powered-By: Express tells attackers which exploits to try.",
+      "fix": "app.disable(\"x-powered-by\") (websec-kit removes it by default)."
+    }
+  ],
+  "skipped": [
+    {
+      "id": "dependencies",
+      "reason": "no package-lock.json (npm audit needs one)"
+    },
+    {
+      "id": "hsts",
+      "reason": "HSTS only applies to https URLs"
+    },
+    {
+      "id": "https-redirect",
+      "reason": "not applicable on localhost"
+    }
+  ],
+  "scannedDir": "examples/vulnerable-app",
+  "checkedUrl": "http://127.0.0.1:<port>/"
+}
