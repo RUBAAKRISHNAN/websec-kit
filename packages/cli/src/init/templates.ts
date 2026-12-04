@@ -211,9 +211,7 @@ export function securityConfigSource(format: ConfigFormat): string {
   switch (format) {
     case "ts":
       return `${HEADER}
-import type { websec } from "websec-kit";
-
-type WebsecUserConfig = NonNullable<Parameters<typeof websec>[0]>;
+import type { WebsecUserConfig } from "websec-kit";
 
 const securityConfig = ${BODY} satisfies WebsecUserConfig;
 

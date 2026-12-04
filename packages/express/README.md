@@ -57,6 +57,18 @@ and `JWT_SECRET` must each be set to at least 32 random characters, or
 
 This example is run by the test suite (`test/readme.test.ts`), so it stays correct.
 
+In TypeScript, a config kept in its own file can be checked with the
+exported `WebsecUserConfig` type (every field optional; anything left out
+keeps its secure default):
+
+```ts
+import type { WebsecUserConfig } from "websec-kit";
+
+export default {
+  cors: { origins: ["https://app.example.com"] },
+} satisfies WebsecUserConfig;
+```
+
 ## Where the error handler goes
 
 Express runs error handlers in the order they are added, and only for routes

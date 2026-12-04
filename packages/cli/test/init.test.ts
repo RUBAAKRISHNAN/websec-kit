@@ -196,7 +196,11 @@ describe("websec init: files", () => {
       "tsconfig.json": "{}",
     });
     await init(ts, ["--no-install", "--yes"]);
-    expect(read(ts, "security.config.ts")).toMatch(/satisfies WebsecUserConfig/);
+    const tsConfig = read(ts, "security.config.ts");
+    expect(tsConfig).toMatch(/satisfies WebsecUserConfig/);
+    // The type is exported by websec-kit itself (no Parameters<typeof websec> workaround).
+    expect(tsConfig).toContain('import type { WebsecUserConfig } from "websec-kit";');
+    expect(tsConfig).not.toContain("Parameters<");
     expect(existsSync(join(ts, "security.config.js"))).toBe(false);
   });
 });

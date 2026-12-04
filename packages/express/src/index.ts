@@ -81,6 +81,8 @@ const statics: StaticHelpers & Pick<Websec, "protect"> = {
 export const websec: Websec = Object.assign(create, statics);
 export default websec;
 
+/** The config websec() accepts: every field optional, secure defaults for the rest. */
+export type { WebsecUserConfig } from "@websec-kit/core";
 export type { WebsecHelpers, WebsecStack } from "./instance";
 export type { WebsecContext } from "./context";
 export type { SecureCookieOptions } from "./cookies";
