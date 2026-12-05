@@ -26,6 +26,10 @@ websec audit
 websec audit --url http://localhost:3000
 ```
 
+Without a package runner: add `"audit": "websec audit"` to your
+`package.json` scripts and run `npm run audit`, or call
+`node node_modules/websec/dist/index.js audit` directly.
+
 Full documentation: the [project README](https://github.com/RUBAAKRISHNAN/websec-kit#readme).
 
 ## `websec init`
@@ -140,5 +144,5 @@ example a test fixture).
 ### In CI
 
 ```yaml
-- run: npx websec audit --json --fail-under 80 > websec-audit.json
+- run: node node_modules/websec/dist/index.js audit --json --fail-under 80 > websec-audit.json
 ```

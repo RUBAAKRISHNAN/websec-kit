@@ -8,6 +8,16 @@ with a published package, minus the registry.
 The steps below are for PowerShell on Windows; the same commands work in
 any shell with `/` instead of `\`.
 
+## 0. Requirements
+
+- Node.js `^22.22.2 || >=24.15.0`.
+- Express `^4.21.0` or 5 (a peer dependency). Older 4.x apps must upgrade
+  Express first; npm only warns about the mismatch.
+- To use `validate()`: a [Standard Schema](https://standardschema.dev)
+  library installed by your app. websec-kit is tested with zod `4.6.7`
+  (`npm install zod@4.6.7`); don't rely on the copy npm installs for
+  `@websec-kit/core`.
+
 ## 1. Build and pack (in this repository)
 
 ```powershell
@@ -53,6 +63,33 @@ repository (teammates and CI won't have the files).
 Express itself is a peer dependency: install it as usual
 (`npm install express`) if your project doesn't have it.
 
+**What npm downloads.** The tarballs come from this folder, but their own
+dependencies come from the npm registry, at exact versions: zod,
+helmet, cors, csrf-csrf, express-rate-limit, hpp, cookie-parser,
+dompurify, jsdom, jose, pino, pino-http and argon2 (plus theirs).
+`argon2` is a native addon with an install script. npm 11 skips install
+scripts that are not approved (`npm install-scripts ls`) and so does
+`--ignore-scripts`; argon2 then loads its bundled prebuilt binary, which
+exists for the usual platforms. Check it once:
+
+```powershell
+node -e "require('argon2'); console.log('argon2 ok')"
+```
+
+If that fails, approve the script (`npm install-scripts approve argon2`)
+or install build tools, or don't use `hashPassword()`.
+
+**The CLI and `--omit=dev`.** `npm install --save-dev websec-0.0.0.tgz`
+records the CLI but installs nothing when dev dependencies are omitted
+(`--omit=dev`, `NODE_ENV=production`), and old apps often can't install
+their devDependencies at all. Then install the CLI in its own folder:
+
+```powershell
+mkdir toolswebsec-cli; cd toolswebsec-cli
+'{ "private": true }' | Set-Content package.json
+npm install "$kitwebsec-0.0.0.tgz"
+```
+
 ## 3. Wire it up
 
 ```js
@@ -72,6 +109,14 @@ app.listen(3000);
 
 `websec.protect(app, (app) => { ...routes })` does the same placement for you; see the
 [README](../README.md#quick-start).
+
+**Server-rendered apps** (templates with `<form method="post">` and many
+static files) usually need two more lines; see the README recipes
+[Server-rendered HTML forms](../README.md#server-rendered-html-forms)
+(`csrf.bodyField`) and
+[Static files and the global limit](../README.md#static-files-and-the-global-limit)
+(`rateLimit.global.skip`). The
+[NodeGoat results](./results-nodegoat.md) show both in a real app.
 
 ## 4. Secrets and `NODE_ENV`
 
@@ -96,16 +141,45 @@ node --env-file=.env server.js
 For local development only, `$env:NODE_ENV = "development"` relaxes the
 secret and cookie rules. Never set it in production.
 
+**Production mode needs HTTPS.** In production, cookies are `Secure`, and
+session libraries such as express-session do not send a `Secure` cookie
+over plain HTTP: logins seem to work but the session never sticks. To test
+production mode on your machine, serve HTTPS on localhost with a
+self-signed certificate (kept out of git):
+
+```powershell
+mkdir .local-tls   # add ".local-tls/" to .gitignore
+openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=127.0.0.1" `
+  -addext "subjectAltName=IP:127.0.0.1" -keyout .local-tls/key.pem -out .local-tls/cert.pem
+```
+
+```js
+const https = require("node:https");
+const fs = require("node:fs");
+https
+  .createServer(
+    { key: fs.readFileSync(".local-tls/key.pem"), cert: fs.readFileSync(".local-tls/cert.pem") },
+    app,
+  )
+  .listen(3000, "127.0.0.1");
+```
+
+Node clients (tests, `websec audit`) trust it with
+`$env:NODE_EXTRA_CA_CERTS = ".local-tls/cert.pem"`. Behind a real TLS proxy,
+set `trustProxy` to the number of proxies instead (see the README).
+
 ## 5. Check the setup
 
 If you installed the CLI:
 
 ```powershell
-npx websec audit
-npx websec audit --url http://localhost:3000
+node node_modules/websec/dist/index.js audit
+node node_modules/websec/dist/index.js audit --url http://localhost:3000
 ```
 
-(`npx` here runs the copy you just installed into your project.) The score
+(Or add `"audit": "websec audit"` to your `package.json` scripts and run
+`npm run audit`; with the CLI in `toolswebsec-cli`, use
+`node tools/websec-cli/node_modules/websec/dist/index.js audit`.) The score
 is a sum of checks, not a security rating.
 
 ## 6. Updating
