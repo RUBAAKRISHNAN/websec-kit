@@ -253,6 +253,35 @@ describe("NODE_ENV", () => {
     ).toEqual(["node-env-not-production"]);
   });
 
+  it("finds NODE_ENV=production in app.json, a Procfile and real .env files (NodeGoat trial)", () => {
+    const appJson = JSON.stringify({
+      env: { NODE_ENV: { description: "runtime mode", value: "production" } },
+    });
+    for (const files of [
+      { "package.json": pkg(), "app.json": appJson },
+      { "package.json": pkg(), "app.json": JSON.stringify({ env: { NODE_ENV: "production" } }) },
+      { "package.json": pkg(), Procfile: "web: NODE_ENV=production node server.js\n" },
+      { "package.json": pkg(), ".env": "PORT=3000\nNODE_ENV=production\n" },
+      { "package.json": pkg(), ".env.production": 'NODE_ENV="production"\n' },
+    ]) {
+      expect(ids(checkNodeEnv(scan(files)))).toEqual([]);
+    }
+    for (const files of [
+      {
+        "package.json": pkg(),
+        "app.json": JSON.stringify({ env: { NODE_ENV: { value: "development" } } }),
+      },
+      { "package.json": pkg(), "app.json": "{ not json" },
+      { "package.json": pkg(), ".env": "# NODE_ENV=production\nNODE_ENV=development\n" },
+      {
+        "package.json": pkg(),
+        "config/app.json": JSON.stringify({ env: { NODE_ENV: "production" } }),
+      },
+    ]) {
+      expect(ids(checkNodeEnv(scan(files)))).toEqual(["node-env-not-production"]);
+    }
+  });
+
   it("flags code that forces development mode", () => {
     const result = checkNodeEnv(
       scan({

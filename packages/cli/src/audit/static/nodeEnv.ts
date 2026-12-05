@@ -2,6 +2,30 @@ import { isCode, isCommentLine, lines, type ScanContext } from "../files";
 import { result, type CheckResult, type Finding } from "../types";
 
 const SETS_PRODUCTION = /NODE_ENV\s*[=:]?\s*["']?production\b/;
+/** A NODE_ENV=production line in a real .env file (not a comment). */
+const ENV_FILE_PRODUCTION = /^[ \t]*(?:export[ \t]+)?NODE_ENV[ \t]*=[ \t]*["']?production["']?[ \t]*\r?$/m;
+/** .env, .env.production... but not templates such as .env.example. */
+const isRealEnvFile = (path: string): boolean =>
+  /(?:^|\/)\.env(?:\.[\w-]+)?$/.test(path) && !/\.(?:example|sample|template|dist)$/.test(path);
+
+/**
+ * Heroku-style app.json at the project root (NodeGoat has one): env.NODE_ENV
+ * is either "production" or { value: "production" }.
+ */
+function appJsonSetsProduction(text: string): boolean {
+  try {
+    const parsed = JSON.parse(text) as { env?: Record<string, unknown> } | null;
+    const nodeEnv = parsed?.env?.["NODE_ENV"];
+    const value =
+      typeof nodeEnv === "object" && nodeEnv !== null
+        ? (nodeEnv as { value?: unknown }).value
+        : nodeEnv;
+    return value === "production";
+  } catch {
+    return false;
+  }
+}
+
 const FORCES_DEVELOPMENT =
   /app\.set\(\s*["']env["']\s*,\s*["']development["']|process\.env\.NODE_ENV\s*=\s*["']development["']/;
 
@@ -17,9 +41,12 @@ export function checkNodeEnv(ctx: ScanContext): CheckResult {
     ctx.files.some(
       (f) =>
         // Not .env.example: a template doesn't set anything where the app runs.
-        /(?:^|\/)(?:Dockerfile[\w.-]*|docker-compose[\w.-]*\.ya?ml|ecosystem\.config\.[cm]?js)$/.test(
+        (/(?:^|\/)(?:Dockerfile[\w.-]*|docker-compose[\w.-]*\.ya?ml|ecosystem\.config\.[cm]?js|Procfile)$/.test(
           f.path,
-        ) && SETS_PRODUCTION.test(f.text),
+        ) &&
+          SETS_PRODUCTION.test(f.text)) ||
+        (isRealEnvFile(f.path) && ENV_FILE_PRODUCTION.test(f.text)) ||
+        (f.path === "app.json" && appJsonSetsProduction(f.text)),
     );
   if (!declared) {
     findings.push({

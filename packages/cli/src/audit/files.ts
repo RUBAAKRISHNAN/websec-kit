@@ -30,7 +30,7 @@ export interface PackageJson {
 
 const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", "coverage", ".next", "out"]);
 const TEXT_FILE =
-  /(?:\.(?:[cm]?[jt]sx?|json|ya?ml|env(?:\.[\w-]+)?)|^\.env(?:\.[\w-]+)?|^Dockerfile(?:\.[\w-]+)?)$/;
+  /(?:\.(?:[cm]?[jt]sx?|json|ya?ml|env(?:\.[\w-]+)?)|^\.env(?:\.[\w-]+)?|^Dockerfile(?:\.[\w-]+)?|^Procfile)$/;
 const MAX_FILE_BYTES = 1024 * 1024;
 const MAX_FILES = 5000;
 
