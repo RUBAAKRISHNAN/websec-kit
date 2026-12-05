@@ -1,6 +1,6 @@
 {
   "name": "@websec-kit/core",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Config schema, secure defaults and shared types for websec-kit.",
   "keywords": [
     "websec-kit",

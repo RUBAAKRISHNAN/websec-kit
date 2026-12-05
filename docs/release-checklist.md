@@ -92,8 +92,9 @@ Read the generated `CHANGELOG.md` files before committing.
 npm trusted publishing is set per package, so each package must exist
 first. Follow [releasing.md](./releasing.md#one-time-setup-by-hand),
 option 1 (recommended): publish 0.1.0 by hand, with 2FA, from a clean
-checkout of the release commit, in the order core, frontend, express, cli,
-with `--provenance=false` (provenance can only be made in CI; the
+checkout of the release commit, from the tarballs that `npm run pack:all`
+writes (not with `--workspace`: that drops the CLI's `bin` on Windows), in
+the order core, frontend, express, cli, with `--provenance=false` (provenance can only be made in CI; the
 packages' `publishConfig` asks for it, so a local publish fails without
 this flag).
 Then, on npmjs.com, for each package:

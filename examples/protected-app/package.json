@@ -15,10 +15,10 @@
     "demo": "node src/server.js --demo"
   },
   "dependencies": {
-    "@websec-kit/frontend": "0.0.0",
+    "@websec-kit/frontend": "0.1.0",
     "express": "5.3.0",
     "websec-demo-shared": "0.0.0",
-    "websec-kit": "0.0.0",
+    "websec-kit": "0.1.0",
     "zod": "4.6.7"
   }
 }

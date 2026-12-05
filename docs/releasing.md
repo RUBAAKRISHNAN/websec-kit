@@ -61,9 +61,15 @@ started on a `v*` tag, and still needs the environment approval.
    recommendation is the first (no token ever exists, and only 0.1.0 lacks
    provenance):
    - publish 0.1.0 of each package once by hand, with 2FA, from a clean
-     checkout of the tag: run `npm ci` and `npm run build`, then for core,
-     frontend, express and cli in that order:
-     `npm publish --access public --provenance=false --workspace packages/<pkg>`.
+     checkout of the tag: run `npm ci`, `npm run build` and
+     `npm run pack:all`, then publish the **tarballs** in
+     `release-tarballs/`, in the order core, frontend, express, cli:
+     `npm publish release-tarballs/<file>.tgz --access public --provenance=false`.
+     Don't publish with `--workspace` or from the package folder: on
+     Windows (npm 11.19) that removes the CLI's `bin` from the published
+     manifest ("bin[websec] script name dist/index.js was invalid and
+     removed"), so `websec` would not install as a command. The tarball
+     keeps it, and it is also what the Release workflow publishes.
      `--provenance=false` is needed because `publishConfig` asks for
      provenance, which only a CI provider (GitHub Actions OIDC) can create;
      without it the publish fails on your machine. This first version has

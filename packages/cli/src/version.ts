@@ -3,4 +3,4 @@
  * this is also the websec-kit version `websec init` installs. A test checks
  * it matches every package.json.
  */
-export const VERSION = "0.0.0";
+export const VERSION = "0.1.0";
