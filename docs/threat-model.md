@@ -103,14 +103,28 @@ Partial, by design:
 - **Permissions-Policy covers a fixed list** of powerful features (camera,
   microphone, geolocation, payment, USB and others); features it doesn't
   list keep the browser's defaults.
-- **CSRF tokens are header-only.** Plain HTML forms without JavaScript can't
-  send one; such routes need a small script, or `csrf.ignorePaths` plus
-  another defence.
+- **CSRF tokens come in a header by default.** Plain HTML forms can't send
+  one; opt in to `csrf.bodyField` to accept the token from a form-encoded
+  field (the header still wins; JSON and multipart bodies are never read).
+  Trade-off: a custom header also forces a CORS preflight, a form field does
+  not, so form-field requests rely on the double-submit cookie and SameSite.
 - **CSRF tokens are bound to an anonymous browser id by default**, not to
   the login session; set `csrf.getSessionIdentifier` if you have sessions.
 - **The HTML sanitizer** cleans markup and dangerous URL schemes. It does
   not make text safe inside an attribute or a script, and it skips fields
-  named like passwords, secrets or tokens.
+  named like passwords, secrets or tokens. The NodeGoat trial checked this:
+  `" autofocus onfocus="alert(1)` contains no tag, so it is stored as-is
+  and becomes script only where a template writes it unescaped into an
+  attribute (NodeGoat turns swig's autoescape off). That is a context
+  problem, not a sanitizer bypass: only output escaping fixes it, and CSP
+  (`script-src-attr 'none'`) is the backstop. `<form>` and `<input>`
+  are also kept (DOMPurify's default); CSP `form-action 'self'` stops a
+  planted form from posting elsewhere. Tests:
+  `packages/express/test/sanitizeContext.test.ts`.
+- **No roles.** There is no role or permission model. `requireAuth()` only
+  checks "logged in"; `requireOwner()` only compares one owner id. Admin-only
+  routes and every other access rule stay the app's job (NodeGoat's
+  `/benefits` stayed open to normal users).
 - **Rate limits are per IP.** Attackers with many IPs can stay under them.
 - **Logs** redact the configured paths only; anything logged under another
   name is written as-is.

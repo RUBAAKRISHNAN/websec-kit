@@ -100,7 +100,8 @@ Be clear about these before relying on it:
 
 - **Broken access-control logic.** `requireAuth()` and `requireOwner()` only
   run where you put them. A route without them is open
-  ([limits test](./tests/attacks/limits.test.ts)).
+  ([limits test](./tests/attacks/limits.test.ts)). There are no roles:
+  admin-only routes and other permission rules are the app's job.
 - **Business-logic flaws:** negative quantities, skipping a payment step,
   reusing a coupon. No middleware knows your rules.
 - **SQL built by string concatenation.** Input can pass every check and
@@ -120,6 +121,11 @@ Be clear about these before relying on it:
   limits (no protection against distributed floods or slow requests).
 - **Output encoding.** Input sanitizing is a second line of defence; your
   templates must still encode output for HTML, attributes, URLs and scripts.
+  The sanitizer removes tags and event handlers from markup. Text such as
+  `" onfocus="alert(1)` has no tag and passes unchanged; it is only
+  dangerous where a template writes it unescaped into an attribute, and only
+  output escaping fixes that (CSP blocks the handler as a backstop).
+  `<form>` and `<input>` pass too.
 - **Prototype pollution in your own code.** websec-kit refuses
   `__proto__` and `constructor.prototype` keys in what it parses, but other
   paths (a header, a route's own parser without `guardBody()`, data from a
