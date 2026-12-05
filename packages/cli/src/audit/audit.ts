@@ -4,7 +4,7 @@ import type { Deps } from "../deps";
 import { CliError } from "../errors";
 import { scanProject } from "./files";
 import { runLiveChecks } from "./live/live";
-import { formatJson, formatReport, type AuditReport } from "./report";
+import { formatJson, formatReport, NOT_CHECKED, type AuditReport } from "./report";
 import { scoreOf } from "./score";
 import { checkDependencies } from "./static/dependencies";
 import { checkEnvFiles } from "./static/envFiles";
@@ -31,14 +31,19 @@ export async function runAudit(options: AuditOptions, deps: Deps): Promise<numbe
   }
 
   const ctx = scanProject(dir);
+  // A static check "passed" when it ran without findings and without skipping.
+  const named = (name: string, r: CheckResult): CheckResult => ({
+    ...r,
+    passed: r.findings.length === 0 && r.skipped.length === 0 ? [name] : [],
+  });
   const results: CheckResult[] = [
-    await checkEnvFiles(ctx, deps),
-    checkSecrets(ctx),
-    checkProtections(ctx),
-    await checkDependencies(ctx, deps),
-    checkNodeEnv(ctx),
-    checkEval(ctx),
-    checkSqlStrings(ctx),
+    named("env-files", await checkEnvFiles(ctx, deps)),
+    named("secrets", checkSecrets(ctx)),
+    named("protections", checkProtections(ctx)),
+    named("dependencies", await checkDependencies(ctx, deps)),
+    named("node-env", checkNodeEnv(ctx)),
+    named("eval", checkEval(ctx)),
+    named("sql-strings", checkSqlStrings(ctx)),
   ];
   if (ctx.truncated) {
     results.push({
@@ -57,6 +62,8 @@ export async function runAudit(options: AuditOptions, deps: Deps): Promise<numbe
     score: scoreOf(findings),
     findings,
     skipped: results.flatMap((r) => r.skipped),
+    passed: results.flatMap((r) => r.passed ?? []),
+    notChecked: [...NOT_CHECKED],
     scannedDir: dir,
     checkedUrl: options.url ?? null,
   };

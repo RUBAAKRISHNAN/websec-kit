@@ -27,6 +27,8 @@ export interface Skipped {
 export interface CheckResult {
   findings: Finding[];
   skipped: Skipped[];
+  /** Names of the checks that ran completely and found nothing. */
+  passed?: string[];
 }
 
 export const result = (findings: Finding[] = [], skipped: Skipped[] = []): CheckResult => ({

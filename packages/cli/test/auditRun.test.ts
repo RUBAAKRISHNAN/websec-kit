@@ -75,6 +75,26 @@ describe("websec audit", () => {
     expect(Array.isArray(report.skipped)).toBe(true);
   });
 
+  it("lists the checks that passed and what the audit cannot check (NodeGoat trial)", async () => {
+    const deps = fakeDeps({ cwd: insecure() });
+    await runCli(["audit", "--json"], deps);
+    const report = JSON.parse(printed(deps)) as {
+      findings: Finding[];
+      passed: string[];
+      notChecked: string[];
+    };
+    // eval was found, so "eval" did not pass; secrets and sql-strings found nothing.
+    expect(report.passed).toContain("secrets");
+    expect(report.passed).toContain("sql-strings");
+    expect(report.passed).not.toContain("eval");
+    expect(report.notChecked.join(" ")).toMatch(/password storage/);
+    expect(report.notChecked.join(" ")).toMatch(/access control|roles/);
+    const text = fakeDeps({ cwd: insecure() });
+    await runCli(["audit"], text);
+    expect(printed(text)).toMatch(/Passed: .*secrets/);
+    expect(printed(text)).toMatch(/Not checked by websec audit:/);
+  });
+
   it("exits 1 below --fail-under, 0 at or above it", async () => {
     expect(
       await runCli(["audit", "--json", "--fail-under", "80"], fakeDeps({ cwd: insecure() })),
@@ -116,6 +136,8 @@ describe("report colours", () => {
       score: 55,
       findings: (["critical", "high", "medium", "low"] as const).map((s) => finding(s, s)),
       skipped: [{ id: "hsts", reason: "http" }],
+      passed: ["cors"],
+      notChecked: ["business logic"],
       scannedDir: "/app",
       checkedUrl: "http://localhost:3000/",
     };

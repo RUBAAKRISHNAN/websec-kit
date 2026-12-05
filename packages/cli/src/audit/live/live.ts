@@ -76,16 +76,35 @@ export async function runLiveChecks(target: string, options: LiveOptions): Promi
   if (home === undefined) throw new CliError(`Could not reach ${url.href}.`);
 
   const https = url.protocol === "https:";
-  checkHeaders(home.headers, https, findings, skipped);
-  checkCookies(home.headers.getSetCookie(), https, isLocal(url), findings);
-  checkCors(home.headers, findings);
-  checkLeakage(home.headers, findings);
-  await checkHttpsRedirect(url, get, findings, skipped);
-  await checkErrorPages(url, get, findings);
+  const page = home;
+  // A live check "passed" when it added no finding and skipped nothing of its
+  // own (headers may still skip HSTS on plain http; that is listed in skipped).
+  const passed: string[] = [];
+  const step = async (name: string, run: () => void | Promise<void>): Promise<void> => {
+    const findingsBefore = findings.length;
+    const skippedBefore = skipped.filter((s) => s.id !== "hsts").length;
+    await run();
+    const skippedNow = skipped.filter((s) => s.id !== "hsts").length;
+    if (findings.length === findingsBefore && skippedNow === skippedBefore) passed.push(name);
+  };
+  await step("headers", () => {
+    checkHeaders(page.headers, https, findings, skipped);
+  });
+  await step("cookies", () => {
+    checkCookies(page.headers.getSetCookie(), https, isLocal(url), findings);
+  });
+  await step("cors", () => {
+    checkCors(page.headers, findings);
+  });
+  await step("leakage", () => {
+    checkLeakage(page.headers, findings);
+  });
+  await step("https-redirect", () => checkHttpsRedirect(url, get, findings, skipped));
+  await step("error-pages", () => checkErrorPages(url, get, findings));
   // Last, so the burst's 429s don't affect the other checks.
-  if (options.burst) await checkRateLimit(url, get, findings, skipped);
+  if (options.burst) await step("rate-limit", () => checkRateLimit(url, get, findings, skipped));
   else skipped.push({ id: "rate-limit", reason: "--no-burst was given" });
-  return result(findings, skipped);
+  return { ...result(findings, skipped), passed };
 }
 
 function checkHeaders(

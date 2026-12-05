@@ -5,9 +5,26 @@ export interface AuditReport {
   score: number;
   findings: Finding[];
   skipped: Skipped[];
+  /** Checks that ran completely and found nothing. */
+  passed: string[];
+  /** Risks this tool cannot see at all, whatever the score. */
+  notChecked: string[];
   scannedDir: string;
   checkedUrl: string | null;
 }
+
+/**
+ * What a code scan and a few HTTP requests cannot see. The NodeGoat trial
+ * scored 36/100 while all of these were still open.
+ */
+export const NOT_CHECKED: readonly string[] = [
+  "password storage (plaintext or weak hashing)",
+  "session fixation (session id not renewed at login)",
+  "access control: roles, admin-only routes, and object ownership beyond requireOwner()",
+  "open redirects",
+  "server-side request forgery",
+  "business logic",
+];
 
 type Style = Parameters<typeof styleText>[0];
 const SEVERITY_STYLE: Record<Severity, Style> = {
@@ -44,6 +61,8 @@ export function formatReport(report: AuditReport, color: boolean): string {
       out.push(`    ${paint("green", "Fix:")} ${f.fix}`);
     }
   }
+  if (report.passed.length > 0) out.push("", `Passed: ${report.passed.join(", ")}`);
+  out.push("", paint("dim", `Not checked by websec audit: ${report.notChecked.join("; ")}.`));
   if (report.skipped.length > 0) {
     out.push("", paint("dim", "Skipped"));
     for (const s of report.skipped) out.push(paint("dim", `  - ${s.id}: ${s.reason}`));

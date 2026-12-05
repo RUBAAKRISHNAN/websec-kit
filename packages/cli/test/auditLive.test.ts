@@ -96,6 +96,14 @@ describe("live checks", () => {
     expect(hardened.skipped.map((s) => s.id).sort()).toEqual(["hsts", "https-redirect"]);
   });
 
+  it("names the live checks that passed, and never a skipped one", () => {
+    expect([...(hardened.passed ?? [])].sort()).toEqual(
+      ["cookies", "cors", "error-pages", "headers", "leakage", "rate-limit"].sort(),
+    );
+    expect(insecure.passed ?? []).not.toContain("headers");
+    expect(insecure.passed ?? []).not.toContain("rate-limit");
+  });
+
   it("skips the burst with --no-burst", async () => {
     const result = await runLiveChecks(await start(insecureApp()), { fetch, burst: false });
     expect(result.findings.map((f) => f.id)).not.toContain("no-rate-limit");
