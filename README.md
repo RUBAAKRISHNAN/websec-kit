@@ -316,6 +316,7 @@ such as `staging` count as production. In production every name in
 | `csrf.ignoredMethods`       | `GET HEAD OPTIONS` | Only these safe methods may be listed.                                           |
 | `csrf.ignorePaths`          | `[]`               | Exact paths or `"/prefix/*"` for token-authenticated routes (never `/` or `/*`). |
 | `csrf.size`                 | `32`               | Token size in bytes (16 to 128).                                                 |
+| `csrf.bodyField`            | none (off)         | Also read the token from this field of a form-encoded body, for plain HTML forms (the header wins). See [forms](#server-rendered-html-forms). |
 | `csrf.getSessionIdentifier` | none               | `(req) => sessionId` to bind tokens to your login session.                       |
 
 ### `sanitize`

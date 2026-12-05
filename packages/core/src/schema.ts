@@ -332,6 +332,19 @@ const csrfSchema = z.strictObject({
       }),
   ),
   size: z.number().int().min(16).max(128),
+  // Optional, off by default: also read the token from this field of a
+  // form-encoded body, for plain HTML forms (they cannot send a header).
+  // The header still wins when both are present.
+  bodyField: z
+    .string()
+    .regex(/^[A-Za-z_][A-Za-z0-9_-]{0,63}$/, {
+      error: 'must be a form field name like "_csrf" (letters, digits, "_" or "-", at most 64)',
+      abort: true,
+    })
+    .refine((name) => !["__proto__", "constructor", "prototype"].includes(name), {
+      error: "must not be __proto__, constructor or prototype",
+    })
+    .optional(),
   // Optional: return the app's real session id so CSRF tokens are bound to
   // the logged-in session. Without it, websec-kit uses an anonymous,
   // signed per-browser id cookie (see the express package docs).

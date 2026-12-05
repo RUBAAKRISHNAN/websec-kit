@@ -78,6 +78,22 @@ export function createCsrf(ctx: WebsecContext): CsrfTools {
   };
 
   const headerName = csrf.headerName.toLowerCase();
+  const field = csrf.bodyField;
+
+  /**
+   * csrf.bodyField (opt-in): the token from a form-encoded body, for plain
+   * HTML forms. Only a single string counts (a repeated field is an array).
+   * JSON and multipart bodies are never read: scripts can send the header.
+   */
+  const fieldToken = (req: Request): string | undefined => {
+    if (field === undefined || !req.is("application/x-www-form-urlencoded")) {
+      return undefined;
+    }
+    const body: unknown = req.body;
+    if (typeof body !== "object" || body === null || !Object.hasOwn(body, field)) return undefined;
+    const value: unknown = (body as Record<string, unknown>)[field];
+    return typeof value === "string" ? value : undefined;
+  };
   const { doubleCsrfProtection, generateCsrfToken, invalidCsrfTokenError } = doubleCsrf({
     getSecret: () => secret,
     getSessionIdentifier:
@@ -90,7 +106,8 @@ export function createCsrf(ctx: WebsecContext): CsrfTools {
     ignoredMethods: [...csrf.ignoredMethods],
     getCsrfTokenFromRequest: (req) => {
       const value = req.headers[headerName];
-      return typeof value === "string" ? value : undefined;
+      if (typeof value === "string") return value;
+      return fieldToken(req);
     },
     skipCsrfProtection: (req) => isIgnoredPath(req.path, csrf.ignorePaths),
   });
@@ -98,6 +115,10 @@ export function createCsrf(ctx: WebsecContext): CsrfTools {
   const middleware: RequestHandler = function csrfProtection(req, res, next) {
     doubleCsrfProtection(req, res, (error?: unknown) => {
       if (error === undefined) {
+        // The token is not form data: keep it out of the route's req.body.
+        if (field !== undefined && typeof req.body === "object" && req.body !== null) {
+          delete (req.body as Record<string, unknown>)[field];
+        }
         next();
         return;
       }
