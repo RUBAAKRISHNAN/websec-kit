@@ -94,6 +94,8 @@ describe("hardcoded secrets", () => {
       `const SESSION_KEY = '${value}';`,
       `cookieKey: "${value}",`,
       `hmacKey = "${value}"`,
+      // Base64 may start with "/": still a secret, not a path (review finding).
+      `sessionSecret: "/k3J9xQwZp7Lm2Vn8Rt4Yb6=="`,
     ];
     const clean = [
       `const keyboardLayout = "${value}";`,
@@ -291,6 +293,7 @@ describe("NODE_ENV", () => {
       { "package.json": pkg(), Procfile: "web: NODE_ENV=production node server.js\n" },
       { "package.json": pkg(), ".env": "PORT=3000\nNODE_ENV=production\n" },
       { "package.json": pkg(), ".env.production": 'NODE_ENV="production"\n' },
+      { "package.json": pkg(), ".env": "NODE_ENV=production # deployed\n" },
     ]) {
       expect(ids(checkNodeEnv(scan(files)))).toEqual([]);
     }
@@ -301,6 +304,9 @@ describe("NODE_ENV", () => {
       },
       { "package.json": pkg(), "app.json": "{ not json" },
       { "package.json": pkg(), ".env": "# NODE_ENV=production\nNODE_ENV=development\n" },
+      { "package.json": pkg(), ".env.local": "NODE_ENV=production\n" },
+      { "package.json": pkg(), ".env.test": "NODE_ENV=production\n" },
+      { "package.json": pkg(), ".env.development": "NODE_ENV=production\n" },
       {
         "package.json": pkg(),
         "config/app.json": JSON.stringify({ env: { NODE_ENV: "production" } }),

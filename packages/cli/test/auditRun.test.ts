@@ -75,6 +75,16 @@ describe("websec audit", () => {
     expect(Array.isArray(report.skipped)).toBe(true);
   });
 
+  it("claims no static check passed when only part of the project was scanned", async () => {
+    const files: Record<string, string> = { "package.json": pkg() };
+    for (let i = 0; i <= 5000; i++) files[`src/f${String(i)}.js`] = "1;\n";
+    const deps = fakeDeps({ cwd: project(files) });
+    await runCli(["audit", "--json"], deps);
+    const report = JSON.parse(printed(deps)) as { passed: string[]; skipped: { id: string }[] };
+    expect(report.skipped.map((s) => s.id)).toContain("files");
+    expect(report.passed).toEqual([]);
+  }, 60_000);
+
   it("lists the checks that passed and what the audit cannot check (NodeGoat trial)", async () => {
     const deps = fakeDeps({ cwd: insecure() });
     await runCli(["audit", "--json"], deps);

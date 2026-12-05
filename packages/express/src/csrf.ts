@@ -82,7 +82,9 @@ export function createCsrf(ctx: WebsecContext): CsrfTools {
 
   /**
    * csrf.bodyField (opt-in): the token from a form-encoded body, for plain
-   * HTML forms. Only a single string counts (a repeated field is an array).
+   * HTML forms. Only a single string counts. With the default hpp guard a
+   * repeated field arrives as its last value (which must still be a valid
+   * token); if hpp lets it through as an array, it is refused.
    * JSON and multipart bodies are never read: scripts can send the header.
    */
   const fieldToken = (req: Request): string | undefined => {
@@ -116,7 +118,13 @@ export function createCsrf(ctx: WebsecContext): CsrfTools {
     doubleCsrfProtection(req, res, (error?: unknown) => {
       if (error === undefined) {
         // The token is not form data: keep it out of the route's req.body.
-        if (field !== undefined && typeof req.body === "object" && req.body !== null) {
+        // Only form bodies: a JSON field of the same name is the app's data.
+        if (
+          field !== undefined &&
+          req.is("application/x-www-form-urlencoded") &&
+          typeof req.body === "object" &&
+          req.body !== null
+        ) {
           Reflect.deleteProperty(req.body as object, field);
         }
         next();

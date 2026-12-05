@@ -3,10 +3,14 @@ import { result, type CheckResult, type Finding } from "../types";
 
 const SETS_PRODUCTION = /NODE_ENV\s*[=:]?\s*["']?production\b/;
 /** A NODE_ENV=production line in a real .env file (not a comment). */
-const ENV_FILE_PRODUCTION = /^[ \t]*(?:export[ \t]+)?NODE_ENV[ \t]*=[ \t]*["']?production["']?[ \t]*\r?$/m;
-/** .env, .env.production... but not templates such as .env.example. */
-const isRealEnvFile = (path: string): boolean =>
-  /(?:^|\/)\.env(?:\.[\w-]+)?$/.test(path) && !/\.(?:example|sample|template|dist)$/.test(path);
+const ENV_FILE_PRODUCTION =
+  /^[ \t]*(?:export[ \t]+)?NODE_ENV[ \t]*=[ \t]*["']?production["']?[ \t]*(?:#[^\n]*)?\r?$/m;
+/**
+ * Only env files used to RUN the app: .env and .env.production. Not
+ * templates (.env.example) and not dev or test files (.env.local,
+ * .env.development, .env.test), which say nothing about deployment.
+ */
+const isRealEnvFile = (path: string): boolean => /(?:^|\/)\.env(?:\.production)?$/.test(path);
 
 /**
  * Heroku-style app.json at the project root (NodeGoat has one): env.NODE_ENV

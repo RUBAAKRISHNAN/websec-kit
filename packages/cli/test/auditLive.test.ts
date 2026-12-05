@@ -97,8 +97,9 @@ describe("live checks", () => {
   });
 
   it("names the live checks that passed, and never a skipped one", () => {
+    // Plain http: HSTS was not checked, so "headers" is not called passed.
     expect([...(hardened.passed ?? [])].sort()).toEqual(
-      ["cookies", "cors", "error-pages", "headers", "leakage", "rate-limit"].sort(),
+      ["cookies", "cors", "error-pages", "leakage", "rate-limit"].sort(),
     );
     expect(insecure.passed ?? []).not.toContain("headers");
     expect(insecure.passed ?? []).not.toContain("rate-limit");

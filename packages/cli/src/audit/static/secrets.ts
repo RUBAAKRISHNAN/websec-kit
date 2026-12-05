@@ -42,8 +42,12 @@ const ENV_FALLBACK = /process\.env\b[^\n]*?(?:\|\||\?\?)\s*(["'`])([^"'`\n]{12,}
 const SECRET_NAME =
   /secret|password|passwd|api[_-]?key|token|(?:crypto|encrypt(?:ion)?|signing|private|session|cookie|hmac|master)[_-]?key/i;
 
-/** A file path, e.g. privateKey: "./keys/server.pem": where a key lives, not the key. */
-const FILE_PATH = /^(?:\.{1,2}\/|\/|~\/|[a-z]:\\)|\.(?:pem|key|crt|cer|p12|pfx|der)$/i;
+/**
+ * A key FILE path, e.g. privateKey: "./keys/server.pem": where a key lives,
+ * not the key. It must end in a key-file extension; base64 has no ".", so a
+ * secret that merely starts with "/" is still a secret.
+ */
+const FILE_PATH = /^(?:\.{1,2}\/|~\/|[a-z]:\\|\/)?(?:[\w.-]+[/\\])*[\w-]+\.(?:pem|key|crt|cer|p12|pfx|der)$/i;
 
 /** Placeholders, interpolations, prose (spaces), URLs and file paths are not secrets. */
 function looksReal(value: string): boolean {

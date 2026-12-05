@@ -479,8 +479,9 @@ app.use((req, res, next) => {
 
 The header still wins when both are sent. Only form-encoded bodies are read
 (not JSON, not multipart: upload forms need the header or a small script),
-a repeated field is refused, and the field is removed from `req.body` after
-the check. Trade-off: a custom header also forces a CORS preflight; a form
+a repeated field counts by its last value (the default parameter-pollution
+guard keeps one; that value must still be a valid token), and the field is
+removed from form bodies after the check. Trade-off: a custom header also forces a CORS preflight; a form
 field does not, so these requests rely on the double-submit cookie and
 `SameSite`. If you use sessions, also set `csrf.getSessionIdentifier` and
 mount your session middleware before `websec()`.
@@ -507,7 +508,9 @@ app.use(
 app.use(websec());
 ```
 
-Either way, every dynamic route stays limited. `skip` must return exactly
+Either way, every dynamic route stays limited, except under what you skip:
+every request matching `skip`, including 404s and any route you mount under
+that prefix, is unlimited, so keep the prefix to static files only. `skip` must return exactly
 `true`; if it throws, the request is counted. The auth limiter has no skip.
 
 ### Logins with express-session

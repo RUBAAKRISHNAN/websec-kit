@@ -77,22 +77,32 @@ export async function runLiveChecks(target: string, options: LiveOptions): Promi
 
   const https = url.protocol === "https:";
   const page = home;
-  // A live check "passed" when it added no finding and skipped nothing of its
-  // own (headers may still skip HSTS on plain http; that is listed in skipped).
+  // A live check "passed" when it added no finding and skipped nothing (so
+  // "headers" never passes on plain http, where HSTS can't be checked), and
+  // when it had something to look at ("cookies" needs at least one cookie).
   const passed: string[] = [];
-  const step = async (name: string, run: () => void | Promise<void>): Promise<void> => {
+  const step = async (
+    name: string,
+    run: () => void | Promise<void>,
+    sawSomething = true,
+  ): Promise<void> => {
     const findingsBefore = findings.length;
-    const skippedBefore = skipped.filter((s) => s.id !== "hsts").length;
+    const skippedBefore = skipped.length;
     await run();
-    const skippedNow = skipped.filter((s) => s.id !== "hsts").length;
-    if (findings.length === findingsBefore && skippedNow === skippedBefore) passed.push(name);
+    if (sawSomething && findings.length === findingsBefore && skipped.length === skippedBefore) {
+      passed.push(name);
+    }
   };
   await step("headers", () => {
     checkHeaders(page.headers, https, findings, skipped);
   });
-  await step("cookies", () => {
-    checkCookies(page.headers.getSetCookie(), https, isLocal(url), findings);
-  });
+  await step(
+    "cookies",
+    () => {
+      checkCookies(page.headers.getSetCookie(), https, isLocal(url), findings);
+    },
+    page.headers.getSetCookie().length > 0,
+  );
   await step("cors", () => {
     checkCors(page.headers, findings);
   });

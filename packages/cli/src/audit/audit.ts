@@ -31,10 +31,11 @@ export async function runAudit(options: AuditOptions, deps: Deps): Promise<numbe
   }
 
   const ctx = scanProject(dir);
-  // A static check "passed" when it ran without findings and without skipping.
+  // A static check "passed" when it ran without findings and without
+  // skipping, over the WHOLE project (not when the file scan was cut short).
   const named = (name: string, r: CheckResult): CheckResult => ({
     ...r,
-    passed: r.findings.length === 0 && r.skipped.length === 0 ? [name] : [],
+    passed: !ctx.truncated && r.findings.length === 0 && r.skipped.length === 0 ? [name] : [],
   });
   const results: CheckResult[] = [
     named("env-files", await checkEnvFiles(ctx, deps)),

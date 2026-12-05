@@ -76,7 +76,26 @@ describe.each(expressVersions)("csrf.bodyField (%s)", (_name, createApp) => {
     expect(res.status).toBe(200);
   });
 
-  it("ignores a field sent twice (an array is not a token)", async () => {
+  it("with the default hpp guard, a repeated field keeps its LAST value, which must be valid", async () => {
+    const { app } = build({ csrf: { bodyField: "_csrf" } });
+    const agent = request.agent(app);
+    const token = await getToken(agent);
+    const last = await agent.post("/form").type("form").send(`_csrf=wrong&_csrf=${token}`);
+    expect(last.status).toBe(200);
+    const first = await agent.post("/form").type("form").send(`_csrf=${token}&_csrf=wrong`);
+    expect(first.status).toBe(403);
+  });
+
+  it("keeps a JSON field of the same name (only form bodies lose it)", async () => {
+    const { app } = build({ csrf: { bodyField: "_csrf" } });
+    const agent = request.agent(app);
+    const token = await getToken(agent);
+    const res = await agent.post("/form").set("x-csrf-token", token).send({ _csrf: "data" });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ body: { _csrf: "data" } });
+  });
+
+  it("refuses a field sent twice when hpp lets it through as an array", async () => {
     const { app } = build({ csrf: { bodyField: "_csrf" }, sanitize: { hpp: { whitelist: ["_csrf"] } } });
     const agent = request.agent(app);
     const token = await getToken(agent);
