@@ -28,7 +28,7 @@ const KNOWN_FORMATS: Pattern[] = [
 
 /** name = "value" (or name: "value"), where the name sounds secret and the value is 12+ characters. */
 const SECRET_ASSIGNMENT =
-  /\b[\w$]*(?:secret|password|passwd|api[_-]?key|token)[\w$]*["']?\s*[:=]\s*(["'`])([^"'`\n]{12,})\1/i;
+  /\b[\w$]*(?:secret|password|passwd|api[_-]?key|token|(?:crypto|encrypt(?:ion)?|signing|private|session|cookie|hmac|master)[_-]?key)[\w$]*["']?\s*[:=]\s*(["'`])([^"'`\n]{12,})\1/i;
 
 /** Values that are clearly placeholders, not secrets. */
 const PLACEHOLDER =
@@ -39,15 +39,20 @@ const PLACEHOLDER =
  * secret, used whenever the variable is missing.
  */
 const ENV_FALLBACK = /process\.env\b[^\n]*?(?:\|\||\?\?)\s*(["'`])([^"'`\n]{12,})\1/;
-const SECRET_NAME = /secret|password|passwd|api[_-]?key|token/i;
+const SECRET_NAME =
+  /secret|password|passwd|api[_-]?key|token|(?:crypto|encrypt(?:ion)?|signing|private|session|cookie|hmac|master)[_-]?key/i;
 
-/** Placeholders, interpolations, prose (spaces) and URLs are not secrets. */
+/** A file path, e.g. privateKey: "./keys/server.pem": where a key lives, not the key. */
+const FILE_PATH = /^(?:\.{1,2}\/|\/|~\/|[a-z]:\\)|\.(?:pem|key|crt|cer|p12|pfx|der)$/i;
+
+/** Placeholders, interpolations, prose (spaces), URLs and file paths are not secrets. */
 function looksReal(value: string): boolean {
   return (
     !value.includes("${") &&
     !PLACEHOLDER.test(value) &&
     !/\s/.test(value) &&
-    !/^[a-z][a-z+.-]*:\/\//i.test(value)
+    !/^[a-z][a-z+.-]*:\/\//i.test(value) &&
+    !FILE_PATH.test(value)
   );
 }
 

@@ -85,6 +85,34 @@ describe(".env files", () => {
 });
 
 describe("hardcoded secrets", () => {
+  it("finds key-named secrets such as cryptoKey (NodeGoat trial), not lookalikes or paths", () => {
+    const value = FAKE.generic;
+    const flagged = [
+      `const cryptoKey = "${value}";`,
+      `module.exports = { encryptionKey: "${value}" };`,
+      `signing_key: "${value}"`,
+      `const SESSION_KEY = '${value}';`,
+      `cookieKey: "${value}",`,
+      `hmacKey = "${value}"`,
+    ];
+    const clean = [
+      `const keyboardLayout = "${value}";`,
+      `const monkey = "${value}";`,
+      `privateKeyPath: "./keys/server.pem",`,
+      `const cryptoKey = "/etc/app/crypto.key";`,
+      `cryptoKeyName: "change-me-please",`,
+    ];
+    const files = Object.fromEntries([
+      ...flagged.map((line, i) => [`f${String(i)}.js`, line]),
+      ...clean.map((line, i) => [`c${String(i)}.js`, line]),
+    ]);
+    const result = checkSecrets(scan(files));
+    expect(result.findings.map((f) => f.location).sort()).toEqual(
+      flagged.map((_, i) => `f${String(i)}.js:1`).sort(),
+    );
+    expect(JSON.stringify(result)).not.toContain(value);
+  });
+
   it("finds known key formats and secret-looking assignments without printing them", () => {
     const result = checkSecrets(
       scan({
