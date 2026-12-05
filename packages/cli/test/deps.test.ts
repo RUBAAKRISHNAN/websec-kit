@@ -76,3 +76,39 @@ describe("real deps", () => {
     ).rejects.toThrow(/unsafe argument/);
   });
 });
+
+describe("cmd scripts on Windows (NodeGoat trial: DEP0190)", () => {
+  it.runIf(process.platform === "win32")(
+    "runs a .cmd script with its arguments and no shell-with-args deprecation warning",
+    async () => {
+      const { mkdtempSync, writeFileSync } = await import("node:fs");
+      const { tmpdir } = await import("node:os");
+      const { join } = await import("node:path");
+      const dir = mkdtempSync(join(tmpdir(), "websec-cmd-"));
+      writeFileSync(join(dir, "websec-echo-args.cmd"), "@echo off\r\necho [%1] [%2]\r\n");
+      const warnings: string[] = [];
+      const onWarning = (w: Error & { code?: string }): void => {
+        warnings.push(w.code ?? w.name);
+      };
+      process.on("warning", onWarning);
+      try {
+        const deps = realDeps({
+          stdin: input([]),
+          stdout: output(),
+          stderr: output(),
+          env: { ...process.env, PATH: `${dir};${process.env["PATH"] ?? ""}` },
+        });
+        const res = await deps.run("websec-echo-args", ["first", "v1.2"], {
+          cwd: process.cwd(),
+          timeoutMs: 10_000,
+        });
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(res.code).toBe(0);
+        expect(res.stdout.trim()).toBe("[first] [v1.2]");
+        expect(warnings).not.toContain("DEP0190");
+      } finally {
+        process.off("warning", onWarning);
+      }
+    },
+  );
+});

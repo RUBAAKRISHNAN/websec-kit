@@ -190,9 +190,13 @@ export function realDeps(options: Partial<RealDepsOptions> = {}): Deps {
       // quoted (it may contain spaces); its arguments were checked above.
       const comspec = cmdExePath(envValue(env, "SystemRoot", platform) ?? "C:\\Windows");
       return new Promise((resolve) => {
+        // With a shell, Node 24 deprecates passing an args array (DEP0190:
+        // they'd be concatenated unescaped). The script runs as ONE command
+        // line instead; every argument passed PLAIN_ARGUMENT above, so none
+        // contains spaces, quotes or shell characters.
         execFile(
-          isScript ? `"${resolved}"` : resolved,
-          args,
+          isScript ? [`"${resolved}"`, ...args].join(" ") : resolved,
+          isScript ? [] : args,
           {
             cwd: runOptions.cwd,
             timeout: runOptions.timeoutMs,
