@@ -1,9 +1,12 @@
-# Use websec-kit in your own project (before it is on npm)
+# Use websec-kit in your own project from local tarballs
 
-websec-kit is not published to npm yet. Until it is, the reliable way to
-use it in another project is to **pack the packages into `.tgz` files here
-and install those files there**. This is exactly what `npm install` does
-with a published package, minus the registry.
+websec-kit is on npm: in most projects just run
+`npm install websec-kit express` (and `@websec-kit/frontend`,
+`@websec-kit/cli` if you want them). This guide is for testing an
+**unreleased** change from this repository in another project: **pack the
+packages into `.tgz` files here and install those files there**. This is
+exactly what `npm install` does with a published package, minus the
+registry.
 
 The steps below are for PowerShell on Windows; the same commands work in
 any shell with `/` instead of `\`.
@@ -203,8 +206,8 @@ first, then install again.
 
 ## Can I use `npm install github:USER/REPO`?
 
-**No, not for this repository** (not tested, because the repository is
-not on GitHub yet; this is based on how npm installs git dependencies).
+**No, not for this repository** (this is based on how npm installs git
+dependencies).
 
 - npm installs a git dependency from the **repository root**. Here the
   root is the private workspace root (`websec-kit-monorepo`), not the
@@ -218,9 +221,8 @@ not on GitHub yet; this is based on how npm installs git dependencies).
 
 **Recommended options, best first:**
 
-1. **npm (after the first release).** `npm install websec-kit`, with
-   provenance showing which commit and workflow built it
-   ([release checklist](./release-checklist.md)).
+1. **npm.** `npm install websec-kit` (0.1.0 was published by hand,
+   without provenance; later releases from CI have provenance).
 2. **The tarballs from this guide**, for your own machine.
 3. **Tarballs attached to a GitHub release**: anyone can then run
    `npm install https://github.com/RUBAAKRISHNAN/websec-kit/releases/download/v0.1.0/websec-kit-0.1.0.tgz`

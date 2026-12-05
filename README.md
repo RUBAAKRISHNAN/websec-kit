@@ -1,17 +1,17 @@
 # websec-kit
 
-<!--
-  Badges. No npm badge until the first release: it would point at a
-  package name nobody owns yet (release-checklist.md, "First 24 hours").
--->
-
+[![npm](https://img.shields.io/npm/v/websec-kit)](https://www.npmjs.com/package/websec-kit)
 [![CI](https://github.com/RUBAAKRISHNAN/websec-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/RUBAAKRISHNAN/websec-kit/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
 Strong-default security middleware for Express: one call adds the common web
 protections, in the right order, built only from well-known packages.
 
-> **Status:** early development. Not published to npm yet.
+> **Status:** early development (0.x): the API may change before 1.0.
+
+```sh
+npm install websec-kit express
+```
 
 websec-kit does not invent cryptography or security logic. It combines
 well-known packages (`helmet`, `cors`, `express-rate-limit`, `csrf-csrf`,

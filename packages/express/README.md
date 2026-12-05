@@ -13,7 +13,7 @@ most common web attacks by default. It does **not** make an application
 "unhackable": your own authorization checks, output encoding and
 dependency updates still matter.
 
-> Status: early development, not published to npm yet.
+> Status: early development (0.x): the API may change before 1.0.
 
 ## In short
 

@@ -1,6 +1,6 @@
 # @websec-kit/frontend
 
-> Status: early development, not published to npm yet.
+> Status: early development (0.x): the API may change before 1.0.
 
 Browser-side helpers that pair with [`websec-kit`](https://github.com/RUBAAKRISHNAN/websec-kit/blob/main/packages/express/README.md):
 

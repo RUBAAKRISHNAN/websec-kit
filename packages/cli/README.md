@@ -4,10 +4,10 @@
 codebase, and optionally a running server, and prints a score out of 100
 with a fix for every finding.
 
-> **Not published yet.** websec-kit and this CLI are not on npm. Until they
-> are, anyone could register the names there, so `websec init` installs
-> only the **exact** version that matches the CLI, and only after showing
-> you the command.
+> Published on npm as `@websec-kit/cli` (the name `websec` was refused as
+> too similar to an existing package). The command is still `websec`.
+> `websec init` installs only the **exact** websec-kit version that
+> matches the CLI, and only after showing you the command.
 
 All websec-kit packages share one version (they are released together),
 so `websec --version` is also the websec-kit version `init` installs.

@@ -4,7 +4,7 @@ The configuration layer of [websec-kit](https://github.com/RUBAAKRISHNAN/websec-
 the config schema (zod), the secure defaults, the merge rules and
 `resolveConfig()`, which checks a config and its secrets at startup.
 
-> Status: early development, not published to npm yet.
+> Status: early development (0.x): the API may change before 1.0.
 
 ## In short
 
