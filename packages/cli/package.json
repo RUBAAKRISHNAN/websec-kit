@@ -1,5 +1,5 @@
 {
-  "name": "websec",
+  "name": "@websec-kit/cli",
   "version": "0.1.0",
   "description": "websec CLI: set up websec-kit in a project and audit a codebase or running site.",
   "keywords": [

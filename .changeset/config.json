@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@changesets/config/schema.json",
   "changelog": "@changesets/cli/changelog",
   "commit": false,
-  "fixed": [["websec-kit", "@websec-kit/core", "@websec-kit/frontend", "websec"]],
+  "fixed": [["websec-kit", "@websec-kit/core", "@websec-kit/frontend", "@websec-kit/cli"]],
   "linked": [],
   "access": "public",
   "baseBranch": "main",

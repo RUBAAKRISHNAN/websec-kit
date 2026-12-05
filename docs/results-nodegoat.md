@@ -65,7 +65,7 @@ request forgery, a ReDoS-prone regex, `eval`, and template autoescaping.
 1. Clone NodeGoat at `c5cb68a`; run MongoDB 4.4 bound to `127.0.0.1` only.
 2. Install its production dependencies, upgrade Express to `^4.21`, bind the
    server to `127.0.0.1`, and record a baseline with
-   `node node_modules/websec/dist/index.js audit --url http://127.0.0.1:4000 --json`.
+   `node node_modules/@websec-kit/cli/dist/index.js audit --url http://127.0.0.1:4000 --json`.
 3. Add websec-kit as in [use-in-your-own-project.md](./use-in-your-own-project.md),
    with the [server-rendered forms](../README.md#server-rendered-html-forms)
    and [static files](../README.md#static-files-and-the-global-limit)

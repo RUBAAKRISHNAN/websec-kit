@@ -1,4 +1,4 @@
-# websec
+# @websec-kit/cli
 
 ## 0.1.0
 

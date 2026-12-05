@@ -1,4 +1,4 @@
-# websec (CLI)
+# @websec-kit/cli (the `websec` command)
 
 `websec init` adds websec-kit to an Express project. `websec audit` checks a
 codebase, and optionally a running server, and prints a score out of 100
@@ -16,7 +16,7 @@ so `websec --version` is also the websec-kit version `init` installs.
 
 - **What it is:** a command-line tool: `websec init` sets up websec-kit in
   an Express project, `websec audit` checks a codebase or a running site.
-- **Install:** `npm install --save-dev websec` (or run it once with your
+- **Install:** `npm install --save-dev @websec-kit/cli` (or run it once with your
   package manager's runner).
 - **Use:**
 
@@ -28,7 +28,7 @@ websec audit --url http://localhost:3000
 
 Without a package runner: add `"audit": "websec audit"` to your
 `package.json` scripts and run `npm run audit`, or call
-`node node_modules/websec/dist/index.js audit` directly.
+`node node_modules/@websec-kit/cli/dist/index.js audit` directly.
 
 Full documentation: the [project README](https://github.com/RUBAAKRISHNAN/websec-kit#readme).
 
@@ -144,5 +144,5 @@ example a test fixture).
 ### In CI
 
 ```yaml
-- run: node node_modules/websec/dist/index.js audit --json --fail-under 80 > websec-audit.json
+- run: node node_modules/@websec-kit/cli/dist/index.js audit --json --fail-under 80 > websec-audit.json
 ```

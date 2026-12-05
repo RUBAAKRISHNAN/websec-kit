@@ -267,9 +267,9 @@ const server = app.listen(0, "127.0.0.1", () => {
   );
 
   // ---- 6. the CLI ----------------------------------------------------
-  const cli = join(app, "node_modules", "websec", "dist", "index.js");
+  const cli = join(app, "node_modules", "@websec-kit", "cli", "dist", "index.js");
   const cliVersion = JSON.parse(
-    readFileSync(join(app, "node_modules", "websec", "package.json"), "utf8"),
+    readFileSync(join(app, "node_modules", "@websec-kit", "cli", "package.json"), "utf8"),
   ).version;
   const version = node(app, [cli, "--version"]);
   check(

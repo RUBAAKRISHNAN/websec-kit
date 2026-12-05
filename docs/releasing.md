@@ -1,7 +1,7 @@
 # Releasing
 
 The four published packages (`websec-kit`, `@websec-kit/core`,
-`@websec-kit/frontend`, `websec`) always share one version (changesets
+`@websec-kit/frontend`, `@websec-kit/cli`) always share one version (changesets
 `fixed` group), because `websec init` installs the exactly matching
 `websec-kit`. The example apps are private and never versioned or published.
 

@@ -107,7 +107,7 @@ describe("demo apps are never published", () => {
     return found;
   }
 
-  it.each(["websec-kit", "@websec-kit/core", "@websec-kit/frontend", "websec"])(
+  it.each(["websec-kit", "@websec-kit/core", "@websec-kit/frontend", "@websec-kit/cli"])(
     "npm pack --dry-run of %s contains no example, test-app or test files",
     async (workspace) => {
       const { stdout: output } = await run(

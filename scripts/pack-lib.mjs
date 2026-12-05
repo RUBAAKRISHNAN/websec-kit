@@ -22,7 +22,7 @@ export const PACKAGES = /** @type {const} */ ([
   { dir: "core", name: "@websec-kit/core" },
   { dir: "express", name: "websec-kit" },
   { dir: "frontend", name: "@websec-kit/frontend" },
-  { dir: "cli", name: "websec" },
+  { dir: "cli", name: "@websec-kit/cli" },
 ]);
 
 /**

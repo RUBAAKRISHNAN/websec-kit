@@ -34,7 +34,7 @@ npm run pack:all
 | `websec-kit-0.1.0.tgz`          | `websec-kit`: the Express middleware               |
 | `websec-kit-core-0.1.0.tgz`     | `@websec-kit/core`: needed by `websec-kit`         |
 | `websec-kit-frontend-0.1.0.tgz` | `@websec-kit/frontend`: browser helpers (optional) |
-| `websec-0.1.0.tgz`              | `websec`: the CLI (optional)                       |
+| `websec-kit-cli-0.1.0.tgz`      | `@websec-kit/cli`: the `websec` CLI (optional)     |
 
 The version in the file names follows `package.json`.
 
@@ -53,7 +53,7 @@ Optional extras:
 
 ```powershell
 npm install "$kit\websec-kit-frontend-0.1.0.tgz"
-npm install --save-dev "$kit\websec-0.1.0.tgz"
+npm install --save-dev "$kit\websec-kit-cli-0.1.0.tgz"
 ```
 
 npm records the absolute file paths in your `package.json` and
@@ -79,7 +79,7 @@ node -e "require('argon2'); console.log('argon2 ok')"
 If that fails, approve the script (`npm install-scripts approve argon2`)
 or install build tools, or don't use `hashPassword()`.
 
-**The CLI and `--omit=dev`.** `npm install --save-dev websec-0.1.0.tgz`
+**The CLI and `--omit=dev`.** `npm install --save-dev websec-kit-cli-0.1.0.tgz`
 records the CLI but installs nothing when dev dependencies are omitted
 (`--omit=dev`, `NODE_ENV=production`), and old apps often can't install
 their devDependencies at all. Then install the CLI in its own folder:
@@ -87,7 +87,7 @@ their devDependencies at all. Then install the CLI in its own folder:
 ```powershell
 mkdir tools\websec-cli; cd tools\websec-cli
 '{ "private": true }' | Set-Content package.json
-npm install "$kit\websec-0.1.0.tgz"
+npm install "$kit\websec-kit-cli-0.1.0.tgz"
 ```
 
 ## 3. Wire it up
@@ -173,13 +173,13 @@ set `trustProxy` to the number of proxies instead (see the README).
 If you installed the CLI:
 
 ```powershell
-node node_modules/websec/dist/index.js audit
-node node_modules/websec/dist/index.js audit --url http://localhost:3000
+node node_modules/@websec-kit/cli/dist/index.js audit
+node node_modules/@websec-kit/cli/dist/index.js audit --url http://localhost:3000
 ```
 
 (Or add `"audit": "websec audit"` to your `package.json` scripts and run
 `npm run audit`; with the CLI in `toolswebsec-cli`, use
-`node tools/websec-cli/node_modules/websec/dist/index.js audit`.) The score
+`node tools/websec-cli/node_modules/@websec-kit/cli/dist/index.js audit`.) The score
 is a sum of checks, not a security rating.
 
 ## 6. Updating

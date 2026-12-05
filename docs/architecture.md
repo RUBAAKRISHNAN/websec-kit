@@ -19,7 +19,7 @@ flowchart LR
 | `@websec-kit/core`     | `zod`                                                                                                                                                                           | `websec-kit` (the CLI test suite also uses it) |
 | `websec-kit`           | `@websec-kit/core`, `helmet`, `cors`, `express-rate-limit`, `csrf-csrf`, `cookie-parser`, `hpp`, `dompurify`, `jsdom`, `argon2`, `jose`, `pino`, `pino-http`; Express as a peer | your server                                    |
 | `@websec-kit/frontend` | `dompurify`, `jsdom` (always installed; only the Node build imports it)                                                                                                         | your browser code (or SSR)                     |
-| `websec`               | `commander` only (no websec package at runtime: `init` installs `websec-kit` into your project)                                                                                 | you, on the command line or in CI              |
+| `@websec-kit/cli`      | `commander` only (no websec package at runtime: `init` installs `websec-kit` into your project)                                                                                 | you, on the command line or in CI              |
 
 The four packages always share one version (changesets `fixed` group),
 because `websec init` installs the exactly matching `websec-kit`.

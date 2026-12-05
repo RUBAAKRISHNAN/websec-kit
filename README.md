@@ -61,7 +61,7 @@ websec.protect(app, (app, security) => {
 ```
 
 Or, in an existing project, `websec init` (the `websec` CLI; run it from an
-npm script or as `node node_modules/websec/dist/index.js init`) installs
+npm script or as `node node_modules/@websec-kit/cli/dist/index.js init`) installs
 the package, writes a commented `security.config.js` (`.ts` in TypeScript
 projects) and shows where the
 lines go; `websec audit` scores a project and, optionally, a server you own.
@@ -598,16 +598,16 @@ And [Express](https://expressjs.com/) itself (peer dependency).
 
 ## Repository layout
 
-| Path                      | Contents                                                 |
-| ------------------------- | -------------------------------------------------------- |
-| `packages/core`           | Config schema, defaults, merge logic, shared types       |
-| `packages/express`        | The `websec()` middleware (published as `websec-kit`)    |
-| `packages/frontend`       | Browser sanitizer, CSRF-aware fetch, safe links          |
-| `packages/cli`            | `websec init` and `websec audit` (published as `websec`) |
-| `examples/vulnerable-app` | Deliberately insecure demo (never deploy)                |
-| `examples/protected-app`  | Same app protected by websec-kit                         |
-| `tests/`                  | Attack simulations, workflow and documentation checks    |
-| `docs/`                   | Architecture, threat model, interview notes, CI, results |
+| Path                      | Contents                                                          |
+| ------------------------- | ----------------------------------------------------------------- |
+| `packages/core`           | Config schema, defaults, merge logic, shared types                |
+| `packages/express`        | The `websec()` middleware (published as `websec-kit`)             |
+| `packages/frontend`       | Browser sanitizer, CSRF-aware fetch, safe links                   |
+| `packages/cli`            | `websec init` and `websec audit` (published as `@websec-kit/cli`) |
+| `examples/vulnerable-app` | Deliberately insecure demo (never deploy)                         |
+| `examples/protected-app`  | Same app protected by websec-kit                                  |
+| `tests/`                  | Attack simulations, workflow and documentation checks             |
+| `docs/`                   | Architecture, threat model, interview notes, CI, results          |
 
 ## Try it yourself
 
