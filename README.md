@@ -281,7 +281,7 @@ such as `staging` count as production. In production every name in
 | `rateLimit.authRoutes.enabled`                | `true`        | Enable `authLimiter()`.                                                                                      |
 | `rateLimit.authRoutes.windowMs`               | `900000`      | 15 minutes.                                                                                                  |
 | `rateLimit.authRoutes.limit`                  | `5`           | Attempts per window, shared by every route using `authLimiter()`.                                            |
-| `rateLimit.authRoutes.skipSuccessfulRequests` | `false`       | Successful logins still count.                                                                               |
+| `rateLimit.authRoutes.skipSuccessfulRequests` | `false`       | Successful logins still count. Set `true` only if your FAILED logins answer 4xx: a failed login answered with 200 (a re-rendered form) would never be counted. |
 | `rateLimit.authRoutes.onStoreError`           | `"block"`     | If a shared store fails: refuse with 503.                                                                    |
 | `rateLimit.standardHeaders`                   | `"draft-8"`   | The `RateLimit` header format (`true`, `false` or a draft).                                                  |
 | `rateLimit.legacyHeaders`                     | `false`       | Old `X-RateLimit-*` headers.                                                                                 |
