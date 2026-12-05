@@ -1,5 +1,5 @@
 import { WebsecConfigError, type RateLimitStoreLike } from "@websec-kit/core";
-import type { RequestHandler } from "express";
+import type { Request, RequestHandler } from "express";
 import { rateLimit, type Store } from "express-rate-limit";
 import { logBlocked, sendError, type WebsecContext } from "./context";
 
@@ -176,6 +176,18 @@ export function createLimiter(
 }
 
 /**
+ * rateLimit.global.skip: only an exact `true` skips. A throwing function
+ * counts the request (fails closed) instead of answering 500.
+ */
+function skipped(skip: (req: Request) => boolean, req: Request): boolean {
+  try {
+    return skip(req) === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Step 4: global rate limit.
  *
  * WHY HERE: before body parsing, so a flood of large requests is rejected
@@ -183,7 +195,12 @@ export function createLimiter(
  */
 export function createGlobalRateLimit(ctx: WebsecContext): RequestHandler {
   const limiter = createLimiter(ctx, "global", ctx.config.rateLimit.global);
+  const skip = ctx.config.rateLimit.global.skip;
   return function globalRateLimit(req, res, next) {
+    if (skip !== undefined && skipped(skip, req)) {
+      next();
+      return;
+    }
     limiter(req, res, next);
   };
 }

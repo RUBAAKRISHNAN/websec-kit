@@ -277,6 +277,7 @@ such as `staging` count as production. In production every name in
 | `rateLimit.global.windowMs`                   | `900000`      | 15 minutes.                                                                                                  |
 | `rateLimit.global.limit`                      | `100`         | Requests per window.                                                                                         |
 | `rateLimit.global.onStoreError`               | `"allow"`     | If a shared store fails: let requests through (logged).                                                      |
+| `rateLimit.global.skip`                      | none          | Function `(req) => boolean`: requests it returns exactly `true` for are not counted (e.g. static assets). Everything else stays limited. See [static files](#static-files-and-the-global-limit). |
 | `rateLimit.authRoutes.enabled`                | `true`        | Enable `authLimiter()`.                                                                                      |
 | `rateLimit.authRoutes.windowMs`               | `900000`      | 15 minutes.                                                                                                  |
 | `rateLimit.authRoutes.limit`                  | `5`           | Attempts per window, shared by every route using `authLimiter()`.                                            |

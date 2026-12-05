@@ -252,7 +252,16 @@ export type RateLimitStoreFactory = (context: RateLimitStoreContext) => RateLimi
 
 const rateLimitSchema = z.strictObject({
   enabled,
-  global: limiter,
+  global: limiter.extend({
+    // Optional, none by default: requests for which this returns exactly
+    // true are not counted (e.g. static assets). Everything else stays
+    // limited. There is deliberately no skip for the auth limiter.
+    skip: z
+      .custom<(req: IncomingMessage) => boolean>((value) => typeof value === "function", {
+        error: "must be a function (req) => boolean, e.g. (req) => req.url.startsWith(\"/assets/\")",
+      })
+      .optional(),
+  }),
   authRoutes: limiter.extend({ skipSuccessfulRequests: z.boolean() }),
   standardHeaders: z.union([z.boolean(), z.enum(["draft-6", "draft-7", "draft-8"])]),
   legacyHeaders: z.boolean(),
