@@ -102,9 +102,9 @@ describe("hardcoded secrets", () => {
       `const cryptoKey = "/etc/app/crypto.key";`,
       `cryptoKeyName: "change-me-please",`,
     ];
-    const files = Object.fromEntries([
-      ...flagged.map((line, i) => [`f${String(i)}.js`, line]),
-      ...clean.map((line, i) => [`c${String(i)}.js`, line]),
+    const files: Record<string, string> = Object.fromEntries([
+      ...flagged.map((line, i): [string, string] => [`f${String(i)}.js`, line]),
+      ...clean.map((line, i): [string, string] => [`c${String(i)}.js`, line]),
     ]);
     const result = checkSecrets(scan(files));
     expect(result.findings.map((f) => f.location).sort()).toEqual(

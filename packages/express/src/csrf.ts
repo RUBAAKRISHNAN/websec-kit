@@ -117,7 +117,7 @@ export function createCsrf(ctx: WebsecContext): CsrfTools {
       if (error === undefined) {
         // The token is not form data: keep it out of the route's req.body.
         if (field !== undefined && typeof req.body === "object" && req.body !== null) {
-          delete (req.body as Record<string, unknown>)[field];
+          Reflect.deleteProperty(req.body as object, field);
         }
         next();
         return;

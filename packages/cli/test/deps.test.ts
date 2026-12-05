@@ -81,11 +81,11 @@ describe("cmd scripts on Windows (NodeGoat trial: DEP0190)", () => {
   it.runIf(process.platform === "win32")(
     "runs a .cmd script with its arguments and no shell-with-args deprecation warning",
     async () => {
-      const { mkdtempSync, writeFileSync } = await import("node:fs");
-      const { tmpdir } = await import("node:os");
-      const { join } = await import("node:path");
-      const dir = mkdtempSync(join(tmpdir(), "websec-cmd-"));
-      writeFileSync(join(dir, "websec-echo-args.cmd"), "@echo off\r\necho [%1] [%2]\r\n");
+      const fs = await import("node:fs");
+      const os = await import("node:os");
+      const path = await import("node:path");
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "websec-cmd-"));
+      fs.writeFileSync(path.join(dir, "websec-echo-args.cmd"), "@echo off\r\necho [%1] [%2]\r\n");
       const warnings: string[] = [];
       const onWarning = (w: Error & { code?: string }): void => {
         warnings.push(w.code ?? w.name);

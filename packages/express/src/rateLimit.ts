@@ -181,7 +181,9 @@ export function createLimiter(
  */
 function skipped(skip: (req: Request) => boolean, req: Request): boolean {
   try {
-    return skip(req) === true;
+    // Typed boolean, but user code may return anything: only true skips.
+    const decision: unknown = skip(req);
+    return decision === true;
   } catch {
     return false;
   }
