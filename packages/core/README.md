@@ -6,6 +6,14 @@ the config schema (zod), the secure defaults, the merge rules and
 
 > Status: early development (0.x): the API may change before 1.0.
 
+## Install
+
+```sh
+npm install @websec-kit/core
+```
+
+Most apps don't need this: `npm install websec-kit` installs it for you.
+
 ## In short
 
 - **What it is:** the shared config code. Most people never install it

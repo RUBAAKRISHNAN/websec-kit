@@ -2,6 +2,12 @@
 
 > Status: early development (0.x): the API may change before 1.0.
 
+## Install
+
+```sh
+npm install @websec-kit/frontend
+```
+
 Browser-side helpers that pair with [`websec-kit`](https://github.com/RUBAAKRISHNAN/websec-kit/blob/main/packages/express/README.md):
 
 | Helper                                        | What it does                                                                                         |

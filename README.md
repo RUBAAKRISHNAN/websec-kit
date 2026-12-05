@@ -9,8 +9,42 @@ protections, in the right order, built only from well-known packages.
 
 > **Status:** early development (0.x): the API may change before 1.0.
 
+## Installation
+
+Requires Node.js `^22.22.2 || >=24.15.0` and Express `^4.21.0` or 5.
+
 ```sh
 npm install websec-kit express
+```
+
+Optional extras:
+
+```sh
+npm install @websec-kit/frontend          # browser helpers: sanitizeHtml, secureFetch, safe links
+npm install --save-dev @websec-kit/cli    # the websec command: websec init, websec audit
+```
+
+| Package                                                                      | What it is                                               |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------- |
+| [`websec-kit`](https://www.npmjs.com/package/websec-kit)                     | The Express middleware (start here)                      |
+| [`@websec-kit/frontend`](https://www.npmjs.com/package/@websec-kit/frontend) | Browser helpers (optional)                               |
+| [`@websec-kit/cli`](https://www.npmjs.com/package/@websec-kit/cli)           | `websec init` and `websec audit` (optional)              |
+| [`@websec-kit/core`](https://www.npmjs.com/package/@websec-kit/core)         | Shared config; installed automatically with `websec-kit` |
+
+In production (`NODE_ENV` unset or `production`), set `SESSION_SECRET`,
+`CSRF_SECRET` and `JWT_SECRET` to at least 32 random characters each, or
+`websec()` refuses to start. One way to make one:
+
+```sh
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+To set up an existing project in one step, install the CLI and run
+`websec init` (it shows every command before running it):
+
+```sh
+npm install --save-dev @websec-kit/cli
+npm exec websec init
 ```
 
 websec-kit does not invent cryptography or security logic. It combines

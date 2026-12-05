@@ -15,6 +15,12 @@ dependency updates still matter.
 
 > Status: early development (0.x): the API may change before 1.0.
 
+## Install
+
+```sh
+npm install websec-kit express
+```
+
 ## In short
 
 - **What it is:** Express middleware that adds the common web protections

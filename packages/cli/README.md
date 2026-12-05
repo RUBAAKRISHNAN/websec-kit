@@ -9,6 +9,14 @@ with a fix for every finding.
 > `websec init` installs only the **exact** websec-kit version that
 > matches the CLI, and only after showing you the command.
 
+## Install
+
+```sh
+npm install --save-dev @websec-kit/cli
+npm exec websec init     # set up websec-kit in this project
+npm exec websec audit    # score this project
+```
+
 All websec-kit packages share one version (they are released together),
 so `websec --version` is also the websec-kit version `init` installs.
 
