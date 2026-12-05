@@ -15,7 +15,7 @@ Branch `phase-9` (local only, not pushed).
 - [x] 4-9, 14-16 docs (README recipes, guide, CLI README)
 - [x] docs/results-nodegoat.md, linked from README
 - [x] checks: `npm run check`, `test:attacks`, `verify:install`, `npm audit`, coverage
-- [ ] reviewer subagent, /security-review
+- [x] reviewer subagent (8 findings, all fixed, tests first), /security-review (no findings)
 
 ## Triage of the 17 items
 | # | Item | Status |
@@ -47,3 +47,8 @@ Won't fix: roles / RBAC (documented as a limit).
 
 ## Process note
 - One command accidentally ran `npx --version` (checked nothing, installed nothing). Against the rules; not repeated.
+
+## Review results
+- `/security-review` on `main..phase-9`: no high/medium findings (it first picked up the NodeGoat repo by cwd; re-scoped manually).
+- Reviewer subagent, 8 findings, all fixed with tests: base64 secrets starting with "/" were treated as paths; "passed" was claimed after a truncated scan, for headers on http, and for cookies with no cookie; bodyField removed a same-named JSON field; .env.local/.test/.development counted as production and an inline comment didn't; docs wrongly said a repeated `_csrf` is refused (with default hpp the last value counts, it must still be valid); docs didn't warn that everything under a `skip` prefix is unlimited.
+- Final: `npm run check` 1295 passed / 1 skipped; `test:attacks` 204 passed / 1 skipped; `verify:install` OK; `npm audit` 0.
