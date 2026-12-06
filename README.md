@@ -2,6 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/websec-kit)](https://www.npmjs.com/package/websec-kit)
 [![CI](https://github.com/RUBAAKRISHNAN/websec-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/RUBAAKRISHNAN/websec-kit/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/RUBAAKRISHNAN/websec-kit/badge)](https://scorecard.dev/viewer/?uri=github.com/RUBAAKRISHNAN/websec-kit)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
 Strong-default security middleware for Express: one call adds the common web

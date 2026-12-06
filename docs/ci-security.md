@@ -13,7 +13,7 @@ and fails if one of them:
 - has top-level permissions other than exactly `contents: read`, or no
   concurrency group (pull request runs must cancel outdated ones; a release
   must never be cancelled);
-- uses `pull_request_target`, a `schedule` outside `security.yml`, or a
+- uses `pull_request_target`, a `schedule` outside `security.yml` and `scorecard.yml`, or a
   manual (`workflow_dispatch`) input that is not a boolean;
 - has a `uses:` that is not a 40-character SHA followed by a `# vX` comment,
   or a local `./` action;
@@ -24,6 +24,11 @@ and fails if one of them:
 - has a job without `timeout-minutes` or not on `ubuntu-XX.YY`;
 - has a checkout that keeps credentials (unless a `# needs credentials:`
   comment just above it says why);
+- gives `id-token: write` to any job other than the npm publish job and the
+  job that runs `ossf/scorecard-action` in `scorecard.yml`; that Scorecard
+  job must also keep to the Scorecard API's publishing rules (no `env`,
+  `defaults`, `container` or `services`, no top-level `env` or `defaults`,
+  and only the approved actions);
 - can publish (npm, pnpm, yarn or changeset publish without `--dry-run`, or
   a publishing action) outside the `npm-publish` environment; in
   `release.yml`, the publishing job must also run only on a `v*` tag and
@@ -143,6 +148,28 @@ its own job, so one failure never hides another.
 - **Reading a failure:** the job summary (and the log) lists each alert as
   `WARN-NEW` with its rule id; the HTML artifact has the details. Fix the header or cookie, or, if the
   alert is accepted on purpose, add it to `.zap/rules.tsv` with a reason.
+
+## `scorecard.yml`: OpenSSF Scorecard
+
+Runs [OpenSSF Scorecard](https://scorecard.dev) on every push to `main`,
+weekly (Sunday 14:15 UTC) and whenever a branch protection rule changes. It
+grades the repository's supply-chain practices (pinned dependencies, token
+permissions, SAST, dependency updates, branch protection, code review and
+more), uploads the findings to the Security tab, and publishes the result,
+signed with a short-lived OIDC token, to api.scorecard.dev. That published
+result is what the README badge and the
+[viewer](https://scorecard.dev/viewer/?uri=github.com/RUBAAKRISHNAN/websec-kit)
+show.
+
+- **Permissions:** `security-events: write` (Security tab) and
+  `id-token: write` (signing the published result), on this job only.
+- **Restrictions:** the Scorecard API rejects results from a workflow that
+  sets top-level `env`/`defaults`, has workflow-level write permissions, or
+  whose job uses `env`, `defaults`, containers, services or actions outside
+  its allowed list; `fail_on_publish_error: true` makes such a rejection
+  fail the run, and `tests/workflows.test.ts` checks the same rules first.
+- **Score depends on settings too:** Branch-Protection and Code-Review read
+  the repository's settings and history, not files (see step 6 below).
 
 ## First push checklist
 
