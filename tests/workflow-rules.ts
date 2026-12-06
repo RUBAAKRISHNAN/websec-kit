@@ -32,6 +32,14 @@ const PUBLISH_COMMAND =
 const PUBLISH_ACTION = /^(?:changesets\/action|JS-DevTools\/npm-publish)@/i;
 /** Steps that would run project or dependency code. */
 const INSTALLS_CODE = /\b(?:npm|pnpm|yarn)\s+(?:ci|install|i|add|run|exec|test)\b|\bnpx\b/;
+/** Workflows allowed a schedule: the weekly security scan and Scorecard. */
+const SCHEDULED_WORKFLOWS = new Set(["security.yml", "scorecard.yml"]);
+/**
+ * The only actions the Scorecard API accepts in the job that publishes
+ * results (https://github.com/ossf/scorecard-action#workflow-restrictions).
+ */
+const SCORECARD_ALLOWED_ACTION =
+  /^(?:actions\/checkout|actions\/upload-artifact|github\/codeql-action\/upload-sarif|ossf\/scorecard-action|step-security\/harden-runner)@/;
 /** The only cancel-in-progress allowed outside releases: cancel outdated PR runs. */
 const CANCEL_PR_RUNS = "${{ github.event_name == 'pull_request' }}";
 
@@ -77,8 +85,8 @@ export function checkWorkflow({ name, text }: WorkflowInfo): string[] {
   if (text.includes("pull_request_target")) problems.push(`${name}: uses pull_request_target`);
   const on = workflow["on"];
   const triggers = isObj(on) ? Object.keys(on) : typeof on === "string" ? [on] : asArray(on);
-  if (triggers.includes("schedule") && name !== "security.yml") {
-    problems.push(`${name}: schedule is only for the weekly security scan`);
+  if (triggers.includes("schedule") && !SCHEDULED_WORKFLOWS.has(name)) {
+    problems.push(`${name}: schedule is only for the weekly security and Scorecard scans`);
   }
   if (name === "release.yml") {
     const allowed = new Set(["push", "workflow_dispatch"]);
@@ -171,8 +179,38 @@ export function checkWorkflow({ name, text }: WorkflowInfo): string[] {
     const environment = job["environment"];
     const environmentName = isObj(environment) ? environment["name"] : environment;
     const inPublishEnvironment = environmentName === "npm-publish";
-    if (isObj(jobPermissions) && jobPermissions["id-token"] === "write" && !inPublishEnvironment) {
+    const steps = asArray(job["steps"]);
+    const runsScorecard = steps.some(
+      (step) => isObj(step) && String(step["uses"]).startsWith("ossf/scorecard-action@"),
+    );
+    // id-token: write is for npm trusted publishing, and for the job that
+    // signs and publishes Scorecard results (scorecard.yml only).
+    const scorecardJob = name === "scorecard.yml" && runsScorecard;
+    if (
+      isObj(jobPermissions) &&
+      jobPermissions["id-token"] === "write" &&
+      !inPublishEnvironment &&
+      !scorecardJob
+    ) {
       problems.push(`${where}: id-token: write outside the npm-publish environment`);
+    }
+    // The Scorecard API rejects published results from a job that breaks its
+    // rules, so they are checked here before a run finds out.
+    if (runsScorecard) {
+      for (const key of ["env", "defaults", "container", "services"]) {
+        if (job[key] !== undefined) problems.push(`${where}: Scorecard job must not set ${key}`);
+      }
+      for (const step of steps) {
+        const uses = isObj(step) ? step["uses"] : undefined;
+        if (typeof uses !== "string" || !SCORECARD_ALLOWED_ACTION.test(uses)) {
+          problems.push(`${where}: Scorecard job step not on the API's allowed list`);
+        }
+      }
+      for (const key of ["env", "defaults"]) {
+        if (workflow[key] !== undefined) {
+          problems.push(`${name}: a Scorecard workflow must not set top-level ${key}`);
+        }
+      }
     }
     if (typeof job["uses"] === "string" && !PINNED_ACTION.test(job["uses"])) {
       problems.push(`${where}: reusable workflow not pinned to a commit SHA: ${job["uses"]}`);
@@ -190,7 +228,7 @@ export function checkWorkflow({ name, text }: WorkflowInfo): string[] {
     }
 
     let publishes = false;
-    for (const [stepIndex, step] of asArray(job["steps"]).entries()) {
+    for (const [stepIndex, step] of steps.entries()) {
       const at = `${where} step ${String(stepIndex + 1)}`;
       if (!isObj(step)) continue;
       checkEnvImages(at, step["env"]);

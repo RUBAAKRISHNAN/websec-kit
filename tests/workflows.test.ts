@@ -17,8 +17,13 @@ const read = (name: string) => readFileSync(join(workflowDir, name), "utf8");
 const workflowFiles = readdirSync(workflowDir).filter((f) => /\.ya?ml$/.test(f));
 
 describe("the real workflow files", () => {
-  it("are the three expected workflows", () => {
-    expect(workflowFiles.sort()).toEqual(["ci.yml", "release.yml", "security.yml"]);
+  it("are the four expected workflows", () => {
+    expect(workflowFiles.sort()).toEqual([
+      "ci.yml",
+      "release.yml",
+      "scorecard.yml",
+      "security.yml",
+    ]);
   });
 
   it.each(workflowFiles)("%s follows every rule", (name) => {
@@ -145,6 +150,35 @@ describe("broken copies are caught (temp folder only)", () => {
     expect(problems).toContainEqual(
       expect.stringContaining("id-token: write outside the npm-publish environment"),
     );
+  });
+
+  it("id-token: write in scorecard.yml on a job that does not run Scorecard", () => {
+    const problems = checkBroken(
+      "scorecard.yml",
+      /\n {6}- name: Run analysis\n(?: {8}.*\n)+/,
+      "\n",
+    );
+    expect(problems).toContainEqual(
+      expect.stringContaining("id-token: write outside the npm-publish environment"),
+    );
+  });
+
+  it("a Scorecard job with a step the Scorecard API would reject", () => {
+    const problems = checkBroken(
+      "scorecard.yml",
+      "      - name: Upload the SARIF file\n",
+      "      - run: echo hi\n      - name: Upload the SARIF file\n",
+    );
+    expect(problems).toContainEqual(expect.stringContaining("not on the API's allowed list"));
+  });
+
+  it("a Scorecard job with job-level env", () => {
+    const problems = checkBroken(
+      "scorecard.yml",
+      "    timeout-minutes: 15\n",
+      "    timeout-minutes: 15\n    env:\n      FOO: bar\n",
+    );
+    expect(problems).toContainEqual(expect.stringContaining("Scorecard job must not set env"));
   });
 
   it("a release triggered by pull requests", () => {
