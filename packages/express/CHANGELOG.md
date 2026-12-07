@@ -1,5 +1,14 @@
 # websec-kit
 
+## 0.1.1
+
+### Patch Changes
+
+- 22d6504: READMEs: published on npm (status lines updated, npm badge); the CLI
+  package is `@websec-kit/cli`, the command is still `websec`.
+- Updated dependencies [22d6504]
+  - @websec-kit/core@0.1.1
+
 ## 0.1.0
 
 ### Minor Changes

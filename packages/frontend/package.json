@@ -1,6 +1,6 @@
 {
   "name": "@websec-kit/frontend",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Browser helpers for websec-kit: HTML sanitizing, CSRF-aware fetch and safe links.",
   "keywords": [
     "websec-kit",

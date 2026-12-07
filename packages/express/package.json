@@ -1,6 +1,6 @@
 {
   "name": "websec-kit",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Strong-default security middleware for Express: headers, CORS, rate limiting, CSRF, input sanitizing, validation and safe errors in one call.",
   "keywords": [
     "express",
@@ -59,7 +59,7 @@
     "build": "tsup"
   },
   "dependencies": {
-    "@websec-kit/core": "0.1.0",
+    "@websec-kit/core": "0.1.1",
     "argon2": "0.45.2",
     "cookie-parser": "1.4.7",
     "cors": "2.8.6",

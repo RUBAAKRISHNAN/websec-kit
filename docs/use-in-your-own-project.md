@@ -34,10 +34,10 @@ npm run pack:all
 
 | File                            | Package                                            |
 | ------------------------------- | -------------------------------------------------- |
-| `websec-kit-0.1.0.tgz`          | `websec-kit`: the Express middleware               |
-| `websec-kit-core-0.1.0.tgz`     | `@websec-kit/core`: needed by `websec-kit`         |
-| `websec-kit-frontend-0.1.0.tgz` | `@websec-kit/frontend`: browser helpers (optional) |
-| `websec-kit-cli-0.1.0.tgz`      | `@websec-kit/cli`: the `websec` CLI (optional)     |
+| `websec-kit-0.1.1.tgz`          | `websec-kit`: the Express middleware               |
+| `websec-kit-core-0.1.1.tgz`     | `@websec-kit/core`: needed by `websec-kit`         |
+| `websec-kit-frontend-0.1.1.tgz` | `@websec-kit/frontend`: browser helpers (optional) |
+| `websec-kit-cli-0.1.1.tgz`      | `@websec-kit/cli`: the `websec` CLI (optional)     |
 
 The version in the file names follows `package.json`.
 
@@ -49,14 +49,14 @@ Install `core` together with `websec-kit` (in one command), because
 ```powershell
 cd "D:\path\to\my-app"
 $kit = "D:\path\to\websec-kit\release-tarballs"
-npm install "$kit\websec-kit-core-0.1.0.tgz" "$kit\websec-kit-0.1.0.tgz"
+npm install "$kit\websec-kit-core-0.1.1.tgz" "$kit\websec-kit-0.1.1.tgz"
 ```
 
 Optional extras:
 
 ```powershell
-npm install "$kit\websec-kit-frontend-0.1.0.tgz"
-npm install --save-dev "$kit\websec-kit-cli-0.1.0.tgz"
+npm install "$kit\websec-kit-frontend-0.1.1.tgz"
+npm install --save-dev "$kit\websec-kit-cli-0.1.1.tgz"
 ```
 
 npm records the absolute file paths in your `package.json` and
@@ -82,7 +82,7 @@ node -e "require('argon2'); console.log('argon2 ok')"
 If that fails, approve the script (`npm install-scripts approve argon2`)
 or install build tools, or don't use `hashPassword()`.
 
-**The CLI and `--omit=dev`.** `npm install --save-dev websec-kit-cli-0.1.0.tgz`
+**The CLI and `--omit=dev`.** `npm install --save-dev websec-kit-cli-0.1.1.tgz`
 records the CLI but installs nothing when dev dependencies are omitted
 (`--omit=dev`, `NODE_ENV=production`), and old apps often can't install
 their devDependencies at all. Then install the CLI in its own folder:
@@ -90,7 +90,7 @@ their devDependencies at all. Then install the CLI in its own folder:
 ```powershell
 mkdir tools\websec-cli; cd tools\websec-cli
 '{ "private": true }' | Set-Content package.json
-npm install "$kit\websec-kit-cli-0.1.0.tgz"
+npm install "$kit\websec-kit-cli-0.1.1.tgz"
 ```
 
 ## 3. Wire it up
@@ -197,7 +197,7 @@ npm ci
 npm run build
 npm run pack:all
 cd "D:\path\to\my-app"
-npm install "$kit\websec-kit-core-0.1.0.tgz" "$kit\websec-kit-0.1.0.tgz"
+npm install "$kit\websec-kit-core-0.1.1.tgz" "$kit\websec-kit-0.1.1.tgz"
 ```
 
 While the version stays `0.0.0`, npm may keep a cached copy: if the
@@ -225,7 +225,7 @@ dependencies).
    without provenance; later releases from CI have provenance).
 2. **The tarballs from this guide**, for your own machine.
 3. **Tarballs attached to a GitHub release**: anyone can then run
-   `npm install https://github.com/RUBAAKRISHNAN/websec-kit/releases/download/v0.1.0/websec-kit-0.1.0.tgz`
+   `npm install https://github.com/RUBAAKRISHNAN/websec-kit/releases/download/v0.1.0/websec-kit-0.1.1.tgz`
    (plus the `core` tarball). npm checks the file against the lockfile's
    integrity hash on later installs, but nothing proves who built it, so
    prefer npm with provenance once it exists.
